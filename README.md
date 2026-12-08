@@ -85,4 +85,4 @@ Planning. No application code yet. The next milestone is v0.1, First transcript.
 
 ---
 
-Created by Matty (OtherMatty) - a Magic Wand(R) project
+Created by Matty (OtherMatty) - a Magic Wand project
