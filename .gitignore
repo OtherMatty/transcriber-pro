@@ -1,0 +1,86 @@
+# Privacy: recordings may contain PII/PHI (personal or health information)
+# and must never be committed.
+
+# Audio and video, anywhere in the repo.
+# Upper case is listed too, so a file like Meeting.WAV is blocked on every computer.
+*.wav
+*.WAV
+*.mp3
+*.MP3
+*.m4a
+*.M4A
+*.mp4
+*.MP4
+*.mov
+*.MOV
+*.aac
+*.AAC
+*.flac
+*.FLAC
+*.ogg
+*.OGG
+*.opus
+*.OPUS
+*.webm
+*.WEBM
+*.wma
+*.WMA
+
+# Transcripts and exports inside recordings/ or output/.
+# A document at the top of the repo is not blocked by these lines.
+recordings/**/*.docx
+recordings/**/*.DOCX
+recordings/**/*.pdf
+recordings/**/*.PDF
+recordings/**/*.txt
+recordings/**/*.TXT
+recordings/**/*.srt
+recordings/**/*.SRT
+recordings/**/*.vtt
+recordings/**/*.VTT
+output/**/*.docx
+output/**/*.DOCX
+output/**/*.pdf
+output/**/*.PDF
+output/**/*.txt
+output/**/*.TXT
+output/**/*.srt
+output/**/*.SRT
+output/**/*.vtt
+output/**/*.VTT
+
+# Whole folders for private media, transcripts, and generated files.
+recordings/
+transcripts/
+output/
+
+# Secrets. .env.local and similar are blocked too.
+# .env.example is allowed later, if it contains only placeholders.
+.env
+.env.*
+!.env.example
+*.key
+
+# Python virtual environments and caches.
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Model caches. Speech models stay on the machine.
+.cache/
+models/
+huggingface/
+
+# Operating system junk.
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+desktop.ini
