@@ -1,34 +1,59 @@
 # Roadmap
 
-Status: planning. Nothing here is built yet. Check an item off when it is done.
+Status: planning (research done). Nothing here is built yet. Check an item off when it is done.
 
 Versions ship in order. v0.2 waits until v0.1 is done, and the same for the later versions.
 
+What was chosen, and why, is in [docs/DECISIONS.md](DECISIONS.md). The engine comparison is in [docs/research/stt-engines.md](research/stt-engines.md).
+
+Styled Word export has moved out of v0.1. It is the next step, v0.2. Speaker naming, nicer output, and summaries each moved down by one version.
+
 ## v0.1 — First transcript
 
-Drop in one recording. Get a transcript with Speaker 1 / Speaker 2 that can be renamed, saved as a Word file, fully offline.
+Drop in one recording. Get a transcript with Speaker 1 / Speaker 2 that can be renamed, saved as a plain text file, fully offline.
 
-- [ ] Pick a speech-to-text engine that runs on the machine, with no upload
-- [ ] Pick a speaker-recognition package and check its license before anyone else uses the app
+The page has a Quality / Fast toggle. **Quality** is the default (Whisper large-v3-turbo). **Fast** uses Whisper small.en. Both run through faster-whisper on the CPU. Speakers use pyannote (community-1).
+
+On first launch, a capability check looks at this computer, shows a realistic time estimate, and greys out a model that will not fit.
+
+- [x] Pick a speech-to-text engine that runs on the machine, with no upload. Chosen: faster-whisper. See the [decision log](DECISIONS.md#speech-to-text).
+- [x] Pick a speaker-recognition package. Chosen: pyannote (community-1). See the [decision log](DECISIONS.md#speaker-recognition).
+- [ ] Check the pyannote model license before anyone else uses the app
 - [ ] Transcribe one recording to text with no network call
 - [ ] Label speakers as Speaker 1, Speaker 2, and so on, and let the user rename them
-- [ ] Save the transcript as a styled Word file (`.docx`) in a folder the user picks
+- [ ] Offer Quality (default) and Fast as a setting, with no rebuild to switch
+- [ ] On first launch, detect CPU cores, RAM, free memory, and whether there is a graphics card. Show Quality and Fast with a time estimate for this machine. Grey out models that will not fit. Improve the estimates from real runs over time.
+- [ ] Save the transcript as a plain text file in a folder the user picks
 
-**Done when:** one recording goes in, and a Word transcript comes out, with speakers that can be renamed, fully offline.
+**Done when:** one recording goes in, and a plain text transcript comes out, with speakers that can be renamed, fully offline. The first launch shows which modes this computer can run, and about how long they will take.
 
-## v0.2 — Speaker naming + metadata fields
+## v0.2 — Styled Word file
+
+The next step after the plain text proof of concept. The library is open-source python-docx. [Issue #7](https://github.com/OtherMatty/transcriber-pro/issues/7) tracks this export.
+
+- [ ] Save the same transcript as a styled Word file (`.docx`)
+- [ ] Keep the file clear and readable: speakers, headings, and spacing
+- [ ] Write the file on the machine, in a folder the user picks
+- [ ] Settle how styled that first Word file should be (still an open question)
+
+**Done when:** the transcript can be saved as a styled Word file on the machine, in a folder the user chooses.
+
+## v0.3 — Speaker naming + metadata fields
+
+Name suggestions can use a saved voice fingerprint. Fingerprints stay on the machine, and the user can delete them.
 
 - [ ] Remember a speaker name after it is set once
 - [ ] Suggest those names on a later recording
 - [ ] Let the user override any suggestion
+- [ ] Let the user delete a saved voice fingerprint
 - [ ] Store Location, Description, and Date/Time on each recording
 - [ ] Show those fields with the saved transcript
 
-**Done when:** speakers can be named once, later recordings can suggest those names, the user can override a suggestion, and Location, Description, and Date/Time are saved with the recording.
+**Done when:** speakers can be named once, later recordings can suggest those names, the user can override a suggestion or delete a saved fingerprint, and Location, Description, and Date/Time are saved with the recording.
 
-## v0.3 — Nicer output
+## v0.4 — Nicer output
 
-Styled Word, PDF, and HTML. The v0.1 Word file only has to be clear and readable. This version polishes it and adds the other formats.
+PDF and HTML, and a polish pass on the Word file. The v0.2 Word file only has to be clear and readable. This version polishes it and adds the other formats.
 
 - [ ] Tighten the Word styling (clear speakers, headings, and spacing)
 - [ ] Export the same transcript as PDF
@@ -37,10 +62,18 @@ Styled Word, PDF, and HTML. The v0.1 Word file only has to be clear and readable
 
 **Done when:** the same transcript can be saved as a polished Word file, a PDF, and an HTML file, all on the machine.
 
-## v0.4 — Summaries
+## v0.5 — Summaries
 
 - [ ] Write a short summary of a transcript on the machine
 - [ ] Put the summary with the saved transcript
 - [ ] Let the user edit or remove the summary before saving
 
 **Done when:** the app can add a short summary on the machine, and the user can edit or remove it before saving.
+
+## Later
+
+Not a numbered version yet. These use the plug-in slots, so they can be added without a rebuild.
+
+- [ ] Optional fast speaker plug-in: Senko (MIT, no account, returns voice fingerprints)
+- [ ] Candidate second speech-to-text engine: NVIDIA Parakeet v3 through sherpa-onnx
+- [ ] Another speaker candidate, if we need it: NVIDIA Nemotron 3 Diarization
