@@ -1,0 +1,31 @@
+# Manual test
+
+Use this after the app is installed. First-time Windows install is [SETUP-WINDOWS.md](SETUP-WINDOWS.md). Keep the clip and the transcript on your computer. Do not commit them, and do not paste them into a GitHub issue or pull request.
+
+1. Pick a short clip of your own voice, under one minute. A phone voice memo is fine. Leave it on the Desktop, not inside the project folder.
+2. Turn on the virtual environment. On Windows: `.\.venv\Scripts\Activate.ps1`
+3. Fast:
+
+   ```text
+   transcriber-pro transcribe C:\Users\YOURNAME\Desktop\test.m4a --mode fast
+   ```
+
+   A text file appears next to the clip. It should say `Mode: Fast (small.en)`. The words should be close to what you said. The window should print progress while it works.
+4. Quality is the default, so this command does not pass `--mode`:
+
+   ```text
+   transcriber-pro transcribe C:\Users\YOURNAME\Desktop\test.m4a
+   ```
+
+   The new text file should say `Mode: Quality (large-v3-turbo)`.
+5. If you saved a Hugging Face token (setup guide, speaker section), run the same command again and look for `Speaker 1:` lines. If you have no token, the window says speaker labels are off and the text file still has the words.
+6. Offline check, after a model has downloaded once:
+
+   ```text
+   transcriber-pro transcribe C:\Users\YOURNAME\Desktop\test.m4a --mode fast --offline
+   ```
+
+   You can turn on airplane mode first. The transcript should still be written. The window should not say it is downloading. If it says the model is not on this computer, the first download did not finish. Connect, run once without `--offline`, then try again.
+7. Optional: `transcriber-pro capability` prints processors and memory. It does not estimate time. That check is still issue #11.
+
+Write down how long Fast and Quality took, and whether the words and the speaker labels look right. Describe the clip in words (length, file type, what was wrong). Do not attach the clip or the transcript.

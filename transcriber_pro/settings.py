@@ -1,0 +1,105 @@
+"""Mode, device, and model names. Changing speed is a setting, not a code change.
+
+large-v3 is intentionally absent. It is slower, uses much more memory, and
+one published test saw it write words that were not spoken.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+from transcriber_pro.errors import TranscriberError
+
+DEVICE = "cpu"
+COMPUTE_TYPE = "int8"
+BEAM_SIZE = 5
+# Silence is skipped. Meetings have pauses, and this keeps the job shorter.
+VAD_FILTER = True
+# One recording at a time. num_workers > 1 would hold extra copies in memory.
+NUM_WORKERS = 1
+
+DEFAULT_SPEECH_ENGINE = "faster-whisper"
+DEFAULT_SPEAKER_ENGINE = "pyannote"
+PYANNOTE_MODEL = "pyannote/speaker-diarization-community-1"
+
+# Shown before a first-time download. Disk size, not RAM.
+DOWNLOAD_HINTS = {
+    "small.en": "about 484 MB",
+    "large-v3-turbo": "about 1.6 GB",
+}
+
+AUDIO_SUFFIXES = {
+    ".wav",
+    ".mp3",
+    ".m4a",
+    ".mp4",
+    ".mov",
+    ".aac",
+    ".flac",
+    ".ogg",
+    ".opus",
+    ".webm",
+    ".wma",
+    ".mkv",
+    ".m4v",
+}
+
+
+@dataclass(frozen=True)
+class Mode:
+    """One speed the user can pick. Both modes use the same speech engine."""
+
+    name: str
+    label: str
+    model: str
+    summary: str
+
+
+MODES: dict[str, Mode] = {
+    "quality": Mode(
+        name="quality",
+        label="Quality",
+        model="large-v3-turbo",
+        summary="Better transcript. Slower. This is the default.",
+    ),
+    "fast": Mode(
+        name="fast",
+        label="Fast",
+        model="small.en",
+        summary="English only. Quicker, and a smaller download.",
+    ),
+}
+
+DEFAULT_MODE = "quality"
+
+
+def get_mode(name: str) -> Mode:
+    key = (name or "").strip().lower()
+    mode = MODES.get(key)
+    if mode is None:
+        known = ", ".join(MODES)
+        raise TranscriberError(
+            f"Unknown mode '{name}'. Choose one of: {known}. "
+            "Quality is the default. Fast is the quicker English model."
+        )
+    return mode
+
+
+def validate_language(mode: Mode, language: str) -> str:
+    """Return a language code the chosen model can use."""
+    code = (language or "en").strip().lower()
+    if code in {"english", "en-us", "en-gb"}:
+        code = "en"
+    if mode.name == "fast" and code != "en":
+        raise TranscriberError(
+            "Fast uses the English-only model small.en. "
+            "For another language, run again with --mode quality."
+        )
+    return code
+
+
+def cpu_thread_count() -> int:
+    """Logical processors. The dev laptop has 8. Fall back to 4."""
+    count = os.cpu_count() or 4
+    return max(1, count)

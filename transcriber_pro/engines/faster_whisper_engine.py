@@ -1,0 +1,239 @@
+"""faster-whisper on the CPU, int8. Model name comes from the mode setting.
+
+The download bar is shown here because faster-whisper hides its own bar.
+After the files are on disk, the model loads from that folder, so a second
+run with --offline does not ask the network.
+"""
+
+from __future__ import annotations
+
+import gc
+import threading
+from pathlib import Path
+
+from transcriber_pro.engines.base import SpeechResult, SpeechSegment
+from transcriber_pro.errors import TranscriberError, looks_like_offline_miss, public_error
+from transcriber_pro.paths import model_cache_dir
+from transcriber_pro.progress import ProgressReporter, run_with_heartbeat
+from transcriber_pro.settings import (
+    BEAM_SIZE,
+    COMPUTE_TYPE,
+    DEVICE,
+    DOWNLOAD_HINTS,
+    NUM_WORKERS,
+    VAD_FILTER,
+    cpu_thread_count,
+)
+
+def open_without_removed_metadata_args(original):
+    """PyAV 19 removed metadata_errors. faster-whisper 1.2.1 still passes it.
+
+    The fix is on faster-whisper's main branch and is not in the 1.2.1
+    release on PyPI. This wrapper drops the removed arguments so a normal
+    install can open a recording.
+    """
+
+    def open_audio(*args, **kwargs):
+        kwargs.pop("metadata_errors", None)
+        kwargs.pop("metadata_encoding", None)
+        return original(*args, **kwargs)
+
+    return open_audio
+
+
+def _patch_pyav_for_released_faster_whisper() -> None:
+    import av
+
+    if getattr(av.open, "_transcriber_pro_patched", False):
+        return
+    major_text = str(getattr(av, "__version__", "0")).split(".", 1)[0]
+    try:
+        major = int(major_text)
+    except ValueError:
+        major = 0
+    if major < 19:
+        return
+    patched = open_without_removed_metadata_args(av.open)
+    patched._transcriber_pro_patched = True
+    av.open = patched
+
+
+_ALLOW = [
+    "config.json",
+    "preprocessor_config.json",
+    "model.bin",
+    "tokenizer.json",
+    "vocabulary.*",
+]
+
+# Used if the installed faster-whisper does not expose its model table.
+_REPOS = {
+    "small.en": "Systran/faster-whisper-small.en",
+    "large-v3-turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+}
+
+
+class FasterWhisperEngine:
+    name = "faster-whisper"
+
+    def __init__(self, *, model_name: str, offline: bool) -> None:
+        self.model_name = model_name
+        self.offline = offline
+        self._model = None
+
+    def transcribe(
+        self,
+        audio_path: Path,
+        *,
+        language: str,
+        on_progress: ProgressReporter | None = None,
+    ) -> SpeechResult:
+        model = self._load(on_progress)
+        say(on_progress, "Transcribing. Progress is how much of the recording is done.")
+        try:
+            segments_iter, info = model.transcribe(
+                str(audio_path),
+                language=language,
+                beam_size=BEAM_SIZE,
+                vad_filter=VAD_FILTER,
+                log_progress=False,
+            )
+        except Exception as exc:
+            raise TranscriberError(
+                "Could not read this file as audio or video. "
+                f"Reason: {public_error(exc)}"
+            ) from exc
+
+        duration = float(info.duration) if getattr(info, "duration", None) else None
+        detected = getattr(info, "language", None) or language
+        segments: list[SpeechSegment] = []
+        state = {"done": 0.0}
+        stop = threading.Event()
+
+        def beat() -> None:
+            while not stop.wait(20):
+                if on_progress is None:
+                    continue
+                if duration:
+                    on_progress.fraction(state["done"], duration, "Transcribing")
+                else:
+                    on_progress.message("Still transcribing.")
+
+        thread = threading.Thread(target=beat, name="transcriber-progress", daemon=True)
+        thread.start()
+        try:
+            for segment in segments_iter:
+                text = getattr(segment, "text", "") or ""
+                start = float(segment.start)
+                end = float(segment.end)
+                segments.append(SpeechSegment(start=start, end=end, text=text))
+                state["done"] = end
+                if on_progress is not None and duration:
+                    on_progress.fraction(end, duration, "Transcribing")
+        except Exception as exc:
+            raise TranscriberError(
+                "Transcription stopped before the end of the file. "
+                f"Reason: {public_error(exc)}"
+            ) from exc
+        finally:
+            stop.set()
+            thread.join(timeout=1)
+        if on_progress is not None and duration:
+            on_progress.fraction(duration, duration, "Transcribing")
+        return SpeechResult(
+            segments=segments,
+            duration_seconds=duration,
+            language=str(detected) if detected else None,
+        )
+
+    def close(self) -> None:
+        self._model = None
+        gc.collect()
+
+    def _load(self, on_progress: ProgressReporter | None):
+        if self._model is not None:
+            return self._model
+        hint = DOWNLOAD_HINTS.get(self.model_name, "a large file")
+        if self.offline:
+            say(
+                on_progress,
+                f"Speech model: {self.model_name} ({hint}). Offline: using the copy on this computer.",
+            )
+        else:
+            say(
+                on_progress,
+                f"Speech model: {self.model_name} ({hint}). "
+                "The first run downloads it and shows a bar. Later runs use the copy on this computer.",
+            )
+        try:
+            from faster_whisper import WhisperModel
+            from faster_whisper.utils import _MODELS
+            from huggingface_hub import snapshot_download
+        except ImportError as exc:
+            raise TranscriberError(
+                "The speech engine is not installed. Open the project folder, "
+                "turn on the virtual environment, and run: python -m pip install -e ."
+            ) from exc
+
+        _patch_pyav_for_released_faster_whisper()
+        table = _MODELS if isinstance(_MODELS, dict) else {}
+        repo_id = table.get(self.model_name) or _REPOS.get(self.model_name)
+        if not repo_id:
+            raise TranscriberError(
+                f"This version does not know the speech model '{self.model_name}'."
+            )
+        cache = model_cache_dir() / "hub"
+        try:
+            model_path = snapshot_download(
+                repo_id=repo_id,
+                cache_dir=str(cache),
+                local_files_only=self.offline,
+                allow_patterns=_ALLOW,
+            )
+        except Exception as exc:
+            if self.offline and looks_like_offline_miss(exc):
+                raise TranscriberError(
+                    f"Offline mode could not find the {self.model_name} speech model on this computer. "
+                    "Connect to the network, run the same command without --offline once so it can download, "
+                    "then try --offline again."
+                ) from exc
+            raise TranscriberError(
+                f"Could not download the {self.model_name} speech model. "
+                "Check the network connection and run the command again. "
+                "A download that stopped part way can continue on the next run. "
+                f"Reason: {public_error(exc)}"
+            ) from exc
+
+        say(
+            on_progress,
+            "Loading the speech model into memory. This can take a minute, "
+            "and the next line may not appear until it finishes.",
+        )
+
+        def load():
+            return WhisperModel(
+                model_path,
+                device=DEVICE,
+                compute_type=COMPUTE_TYPE,
+                cpu_threads=cpu_thread_count(),
+                num_workers=NUM_WORKERS,
+            )
+
+        try:
+            self._model = run_with_heartbeat(
+                load,
+                "Still loading the speech model.",
+                on_progress,
+            )
+        except Exception as exc:
+            raise TranscriberError(
+                f"Could not load the {self.model_name} speech model. "
+                f"Reason: {public_error(exc)}"
+            ) from exc
+        say(on_progress, "Speech model is ready.")
+        return self._model
+
+
+def say(progress: ProgressReporter | None, text: str) -> None:
+    if progress is not None:
+        progress.message(text)

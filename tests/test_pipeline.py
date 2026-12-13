@@ -1,0 +1,279 @@
+"""Pipeline and command line, with stand-in engines. No model downloads."""
+
+from __future__ import annotations
+
+import io
+from pathlib import Path
+
+import pytest
+
+from transcriber_pro.cli import main
+from transcriber_pro.engines.base import DiarizationResult, SpeechResult, SpeechSegment
+from transcriber_pro.engines.registry import SPEAKER_ENGINES, SPEECH_ENGINES, load_engine_class
+from transcriber_pro.errors import TranscriberError
+from transcriber_pro.pipeline import decide_speakers, transcribe_file
+from transcriber_pro.progress import ProgressReporter
+from transcriber_pro.transcript import SpeakerTurn
+
+
+TOKEN = "hf_unit_test_not_a_real_token_123456"
+
+
+class Speech:
+    name = "fake-speech"
+
+    def __init__(self, state):
+        self.state = state
+
+    def transcribe(self, audio_path, *, language, on_progress=None):
+        return SpeechResult(
+            segments=[
+                SpeechSegment(0.0, 1.5, "Hello from the test."),
+                SpeechSegment(1.5, 3.0, "Second line."),
+            ],
+            duration_seconds=3.0,
+            language=language,
+        )
+
+    def close(self):
+        self.state["speech_closed"] = True
+
+
+class Speakers:
+    name = "fake-speakers"
+
+    def __init__(self, state, turns=None, error=None):
+        self.state = state
+        self.turns = turns
+        self.error = error
+        self.called = False
+
+    def diarize(self, audio_path, *, on_progress=None):
+        self.called = True
+        assert self.state.get("speech_closed"), "speech model must be released first"
+        if self.error:
+            raise self.error
+        return DiarizationResult(turns=self.turns or [], embeddings_available=False)
+
+    def close(self):
+        self.state["speakers_closed"] = True
+
+
+def _audio(tmp_path: Path) -> Path:
+    path = tmp_path / "clip.wav"
+    path.write_bytes(b"not-a-real-wav")
+    return path
+
+
+def _token_file():
+    Path(__import__("os").environ["TRANSCRIBER_PRO_CONFIG"]).write_text(
+        f"hf_token={TOKEN}\n",
+        encoding="utf-8",
+    )
+
+
+def test_importing_the_app_does_not_load_the_engines():
+    import sys
+
+    import transcriber_pro.cli  # noqa: F401
+
+    assert "faster_whisper" not in sys.modules
+    assert "torch" not in sys.modules
+    assert "pyannote" not in sys.modules
+    assert "pyannote.audio" not in sys.modules
+
+
+def test_registry_keeps_later_plugins_unregistered():
+    assert "faster-whisper" in SPEECH_ENGINES
+    assert "pyannote" in SPEAKER_ENGINES
+    assert "senko" not in SPEAKER_ENGINES
+    assert "parakeet" not in SPEECH_ENGINES
+    with pytest.raises(TranscriberError) as caught:
+        load_engine_class(SPEAKER_ENGINES, "senko", "speaker")
+    assert "later plug-in" in str(caught.value)
+
+
+def test_no_token_skips_speakers_and_explains(tmp_path):
+    state: dict = {}
+    speakers = Speakers(state)
+    buffer = io.StringIO()
+    result = transcribe_file(
+        _audio(tmp_path),
+        mode="fast",
+        speech_engine=Speech(state),
+        speaker_engine=speakers,
+        progress=ProgressReporter(stream=buffer),
+    )
+    assert speakers.called is False
+    assert result.speakers_used is False
+    text = result.output_path.read_text(encoding="utf-8")
+    assert "Hello from the test." in text
+    assert "Mode: Fast (small.en)" in text
+    assert "Speaker 1" not in text
+    assert "Hugging Face token" in (result.note or "")
+    assert "Hugging Face token" in buffer.getvalue()
+
+
+def test_speakers_are_numbered_and_the_token_is_not_written(tmp_path):
+    _token_file()
+    state: dict = {}
+    speakers = Speakers(
+        state,
+        turns=[
+            SpeakerTurn(0.0, 1.4, "SPEAKER_01"),
+            SpeakerTurn(1.4, 3.0, "SPEAKER_00"),
+        ],
+    )
+    buffer = io.StringIO()
+    result = transcribe_file(
+        _audio(tmp_path),
+        mode="quality",
+        speech_engine=Speech(state),
+        speaker_engine=speakers,
+        progress=ProgressReporter(stream=buffer),
+    )
+    assert state["speech_closed"] is True
+    assert speakers.called is True
+    text = result.output_path.read_text(encoding="utf-8")
+    assert "[00:00:00] Speaker 1: Hello from the test." in text
+    assert "[00:00:01] Speaker 2: Second line." in text
+    assert "SPEAKER_" not in text
+    assert TOKEN not in text
+    assert TOKEN not in buffer.getvalue()
+    assert result.transcript.speakers[0].engine_id == "SPEAKER_01"
+    assert "Quality (large-v3-turbo)" in text
+    assert "Source: clip.wav" in text
+
+
+def test_speaker_failure_still_saves_the_words(tmp_path):
+    _token_file()
+    state: dict = {}
+    speakers = Speakers(state, error=RuntimeError(f"gated {TOKEN}"))
+    result = transcribe_file(
+        _audio(tmp_path),
+        mode="fast",
+        speakers=True,
+        speech_engine=Speech(state),
+        speaker_engine=speakers,
+        progress=ProgressReporter(stream=io.StringIO()),
+    )
+    text = result.output_path.read_text(encoding="utf-8")
+    assert "Hello from the test." in text
+    assert "Speaker 1" not in text
+    assert result.speakers_used is False
+    assert TOKEN not in (result.note or "")
+    assert "hf_[hidden]" in (result.note or "")
+    assert "saved anyway" in (result.note or "")
+
+
+def test_requesting_speakers_without_a_token_does_not_start(tmp_path):
+    with pytest.raises(TranscriberError):
+        transcribe_file(
+            _audio(tmp_path),
+            mode="fast",
+            speakers=True,
+            speech_engine=Speech({}),
+            progress=ProgressReporter(stream=io.StringIO()),
+        )
+
+
+def test_missing_file_is_a_user_error(tmp_path):
+    code = main(["transcribe", str(tmp_path / "missing.wav"), "--mode", "fast"])
+    assert code == 2
+
+
+def test_cli_defaults_to_quality_and_can_switch_to_fast(monkeypatch, tmp_path):
+    seen = {}
+
+    def fake(path, **kwargs):
+        seen["path"] = path
+        seen.update(kwargs)
+
+    monkeypatch.setattr("transcriber_pro.cli.transcribe_file", fake)
+    audio = tmp_path / "talk.wav"
+    assert main(["transcribe", str(audio)]) == 0
+    assert seen["mode"] == "quality"
+    assert seen["speakers"] is None
+    assert seen["offline"] is False
+    assert main(["transcribe", str(audio), "--mode", "fast", "--no-speakers", "--offline"]) == 0
+    assert seen["mode"] == "fast"
+    assert seen["speakers"] is False
+    assert seen["offline"] is True
+
+
+def test_verbose_after_the_command_is_accepted(monkeypatch, tmp_path):
+    monkeypatch.setattr("transcriber_pro.cli.transcribe_file", lambda *args, **kwargs: None)
+    audio = str(tmp_path / "talk.wav")
+    assert main(["transcribe", audio, "--verbose"]) == 0
+    assert main(["--verbose", "transcribe", audio]) == 0
+    with pytest.raises(SystemExit) as caught:
+        main(["transcribe", "--help"])
+    assert caught.value.code == 0
+
+
+def test_capability_command_mentions_the_open_issue(capsys):
+    code = main(["capability"])
+    assert code == 0
+    assert "issue #11" in capsys.readouterr().out
+
+
+def test_decide_speakers():
+    assert decide_speakers(False, TOKEN)[0] is False
+    assert decide_speakers(None, None)[0] is False
+    assert "docs/SETUP-WINDOWS.md" in (decide_speakers(None, None)[1] or "")
+    assert decide_speakers(None, TOKEN) == (True, None)
+    with pytest.raises(TranscriberError):
+        decide_speakers(True, None)
+
+
+def test_output_folder_flag(tmp_path):
+    state: dict = {}
+    folder = tmp_path / "chosen"
+    folder.mkdir()
+    result = transcribe_file(
+        _audio(tmp_path),
+        mode="fast",
+        output=folder,
+        speakers=False,
+        speech_engine=Speech(state),
+        progress=ProgressReporter(stream=io.StringIO()),
+    )
+    assert result.output_path == folder / "clip.txt"
+    assert result.output_path.is_file()
+
+
+def test_turns_parser_prefers_exclusive_and_ignores_embeddings():
+    from transcriber_pro.engines.pyannote_engine import (
+        embeddings_were_returned,
+        turns_from_output,
+    )
+
+    class Turn:
+        def __init__(self, start, end):
+            self.start = start
+            self.end = end
+
+    class Annotation:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def itertracks(self, yield_label=False):
+            for start, end, speaker in self.rows:
+                yield Turn(start, end), 0, speaker
+
+    class Output:
+        exclusive_speaker_diarization = Annotation([(0.0, 1.0, "EX")])
+        speaker_diarization = Annotation([(0.0, 1.0, "REG")])
+        speaker_embeddings = [[0.1, 0.2]]
+
+    turns = turns_from_output(Output())
+    assert turns[0].speaker_id == "EX"
+    assert embeddings_were_returned(Output()) is True
+    assert embeddings_were_returned(object()) is False
+
+    class RegularOnly:
+        speaker_diarization = Annotation([(0.2, 0.4, "REG")])
+
+    assert turns_from_output(RegularOnly())[0].speaker_id == "REG"
+    plain = [(Turn(0.0, 0.5), "LIST")]
+    assert turns_from_output(plain)[0].speaker_id == "LIST"

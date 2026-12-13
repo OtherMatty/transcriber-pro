@@ -1,6 +1,6 @@
 # Security
 
-Transcriber Pro keeps recordings and transcripts on the user's machine. This repository is public and is only the planning home. There is no application code yet.
+Transcriber Pro keeps recordings and transcripts on the user's machine. This repository is public. The app runs locally. It does not upload a recording.
 
 ## Never attach real recordings or transcripts
 
