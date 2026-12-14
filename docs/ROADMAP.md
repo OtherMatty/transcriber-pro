@@ -70,6 +70,10 @@ PDF and HTML, and a polish pass on the Word file. The v0.2 Word file only has to
 
 **Done when:** the app can add a short summary on the machine, and the user can edit or remove it before saving.
 
+## Future ideas
+
+- [ ] Let the user name speakers in the app. On the first Windows laptop test, Speaker 1 and Speaker 2 were renamed with a manual find-and-replace in the text file. The app still writes Speaker 1 and Speaker 2. Each label keeps the engine id, so a later rename can change the words and leave the voice attached.
+
 ## Later
 
 Not a numbered version yet. These use the plug-in slots, so they can be added without a rebuild.

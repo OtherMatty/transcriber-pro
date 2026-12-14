@@ -86,6 +86,25 @@ def test_env_token_wins_over_file(tmp_path, monkeypatch):
     assert read_hf_token() == "hf_from_the_env_123456"
 
 
+def test_a_file_that_is_only_the_token_is_accepted():
+    path = Path(os.environ["TRANSCRIBER_PRO_CONFIG"])
+    path.write_text("hf_bare_token_value_123456\n", encoding="utf-8")
+    assert read_hf_token() == "hf_bare_token_value_123456"
+
+
+def test_a_file_without_a_token_key_gets_a_hint():
+    from transcriber_pro.config import config_token_hint
+
+    path = Path(os.environ["TRANSCRIBER_PRO_CONFIG"])
+    path.write_text("this is not a token\n", encoding="utf-8")
+    assert read_hf_token() is None
+    hint = config_token_hint()
+    assert hint is not None
+    assert "hf_token=hf_" in hint
+    path.write_text("hf_bare_token_value_123456\n", encoding="utf-8")
+    assert config_token_hint() is None
+
+
 def test_file_token_and_placeholders(tmp_path):
     path = Path(os.environ["TRANSCRIBER_PRO_CONFIG"])
     path.write_text(

@@ -15,15 +15,23 @@ from transcriber_pro.engines.base import SpeechResult, SpeechSegment
 from transcriber_pro.errors import TranscriberError, looks_like_offline_miss, public_error
 from transcriber_pro.paths import model_cache_dir
 from transcriber_pro.progress import ProgressReporter, run_with_heartbeat
+from transcriber_pro.repetition import filter_repeated_text, filter_repeated_words
 from transcriber_pro.settings import (
     BEAM_SIZE,
+    COMPRESSION_RATIO_THRESHOLD,
     COMPUTE_TYPE,
+    CONDITION_ON_PREVIOUS_TEXT,
     DEVICE,
     DOWNLOAD_HINTS,
+    LOG_PROB_THRESHOLD,
+    NO_SPEECH_THRESHOLD,
     NUM_WORKERS,
     VAD_FILTER,
+    VAD_PARAMETERS,
+    WORD_TIMESTAMPS,
     cpu_thread_count,
 )
+from transcriber_pro.transcript import TimedWord
 
 def open_without_removed_metadata_args(original):
     """PyAV 19 removed metadata_errors. faster-whisper 1.2.1 still passes it.
@@ -96,6 +104,12 @@ class FasterWhisperEngine:
                 language=language,
                 beam_size=BEAM_SIZE,
                 vad_filter=VAD_FILTER,
+                vad_parameters=VAD_PARAMETERS,
+                condition_on_previous_text=CONDITION_ON_PREVIOUS_TEXT,
+                compression_ratio_threshold=COMPRESSION_RATIO_THRESHOLD,
+                log_prob_threshold=LOG_PROB_THRESHOLD,
+                no_speech_threshold=NO_SPEECH_THRESHOLD,
+                word_timestamps=WORD_TIMESTAMPS,
                 log_progress=False,
             )
         except Exception as exc:
@@ -123,13 +137,13 @@ class FasterWhisperEngine:
         thread.start()
         try:
             for segment in segments_iter:
-                text = getattr(segment, "text", "") or ""
-                start = float(segment.start)
-                end = float(segment.end)
-                segments.append(SpeechSegment(start=start, end=end, text=text))
-                state["done"] = end
+                state["done"] = float(segment.end)
+                kept = _segment_after_repetition_filter(segment)
+                if kept is None:
+                    continue
+                segments.append(kept)
                 if on_progress is not None and duration:
-                    on_progress.fraction(end, duration, "Transcribing")
+                    on_progress.fraction(state["done"], duration, "Transcribing")
         except Exception as exc:
             raise TranscriberError(
                 "Transcription stopped before the end of the file. "
@@ -232,6 +246,39 @@ class FasterWhisperEngine:
             ) from exc
         say(on_progress, "Speech model is ready.")
         return self._model
+
+
+def _segment_after_repetition_filter(segment) -> SpeechSegment | None:
+    """Keep a segment whose words are not a stuck phrase."""
+    raw_words = []
+    for word in getattr(segment, "words", None) or []:
+        raw = getattr(word, "word", None)
+        if raw is None:
+            raw = getattr(word, "text", "") or ""
+        raw_words.append(
+            TimedWord(start=float(word.start), end=float(word.end), text=str(raw))
+        )
+    if raw_words:
+        kept_words = filter_repeated_words(raw_words)
+        if not kept_words:
+            return None
+        text = " ".join(word.text.strip() for word in kept_words if word.text.strip())
+        if not text:
+            return None
+        return SpeechSegment(
+            start=kept_words[0].start,
+            end=kept_words[-1].end,
+            text=text,
+            words=kept_words,
+        )
+    text = filter_repeated_text(getattr(segment, "text", "") or "")
+    if not text:
+        return None
+    return SpeechSegment(
+        start=float(segment.start),
+        end=float(segment.end),
+        text=text,
+    )
 
 
 def say(progress: ProgressReporter | None, text: str) -> None:

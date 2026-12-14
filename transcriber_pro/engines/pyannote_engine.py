@@ -7,7 +7,10 @@ client. Voice embeddings are not kept.
 
 from __future__ import annotations
 
+import array
 import gc
+import shutil
+import subprocess
 from pathlib import Path
 
 from transcriber_pro.engines.base import DiarizationResult
@@ -15,6 +18,78 @@ from transcriber_pro.errors import TranscriberError, looks_like_offline_miss, pu
 from transcriber_pro.progress import ProgressReporter, run_with_heartbeat
 from transcriber_pro.settings import PYANNOTE_MODEL, cpu_thread_count
 from transcriber_pro.transcript import SpeakerTurn
+
+# pyannote's own file reader asks for a fixed number of samples and can get
+# fewer from AAC in an m4a (477888 instead of 480000 for 10 seconds at
+# 48 kHz). Decoding the whole file to 16 kHz mono first avoids that.
+DIARIZATION_SAMPLE_RATE = 16000
+
+
+class PreparedAudio:
+    """One mono waveform at DIARIZATION_SAMPLE_RATE. samples is float32."""
+
+    def __init__(self, samples: array.array, sample_rate: int) -> None:
+        self.samples = samples
+        self.sample_rate = sample_rate
+
+    @property
+    def sample_count(self) -> int:
+        return len(self.samples)
+
+
+def prepare_diarization_audio(audio_path: Path) -> PreparedAudio:
+    """Decode the whole recording to 16 kHz mono float32.
+
+    Ten seconds of this buffer is exactly 160000 samples, because the
+    samples are already in memory. The reader is not asked to pull a
+    time range back out of an AAC file.
+    """
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        raise TranscriberError(
+            "Speaker recognition needs ffmpeg. The steps are in docs/SETUP-WINDOWS.md."
+        )
+    completed = subprocess.run(
+        [
+            ffmpeg,
+            "-nostdin",
+            "-v",
+            "error",
+            "-i",
+            str(audio_path),
+            "-ac",
+            "1",
+            "-ar",
+            str(DIARIZATION_SAMPLE_RATE),
+            "-f",
+            "f32le",
+            "-acodec",
+            "pcm_f32le",
+            "pipe:1",
+        ],
+        check=False,
+        capture_output=True,
+    )
+    if completed.returncode != 0:
+        detail = completed.stderr.decode("utf-8", errors="replace").strip()
+        detail = " ".join(detail.split())
+        if len(detail) > 300:
+            detail = detail[:300] + "..."
+        raise TranscriberError(
+            "Could not decode this file for speaker recognition. "
+            f"Reason: {detail or 'ffmpeg failed'}"
+        )
+    samples = array.array("f")
+    if len(completed.stdout) % samples.itemsize != 0:
+        raise TranscriberError(
+            "Speaker recognition got a broken audio buffer from ffmpeg."
+        )
+    samples.frombytes(completed.stdout)
+    if not samples:
+        raise TranscriberError(
+            "Speaker recognition found no audio in this file."
+        )
+    return PreparedAudio(samples, DIARIZATION_SAMPLE_RATE)
 
 
 class PyannoteCommunityEngine:
@@ -99,17 +174,31 @@ class PyannoteCommunityEngine:
         return self._pipeline
 
     def _apply(self, pipeline, audio_path: Path):
+        prepared = prepare_diarization_audio(audio_path)
+        payload = _waveform_payload(prepared)
         try:
             from pyannote.audio.pipelines.utils.hook import ProgressHook
 
             with ProgressHook() as hook:
-                return pipeline(str(audio_path), hook=hook)
+                return pipeline(payload, hook=hook)
         except TranscriberError:
             raise
-        except TypeError:
-            return pipeline(str(audio_path))
+        except TypeError as exc:
+            if "hook" not in str(exc):
+                raise
+            return pipeline(payload)
         except Exception as exc:
             raise TranscriberError(_speaker_run_message(exc)) from exc
+
+
+def _waveform_payload(prepared: PreparedAudio) -> dict:
+    """The in-memory audio pyannote accepts. Shape is (1, samples)."""
+    import torch
+
+    waveform = torch.tensor(prepared.samples, dtype=torch.float32).unsqueeze(0)
+    if waveform.shape[0] != 1 or waveform.shape[1] != prepared.sample_count:
+        raise TranscriberError("Speaker recognition built an unexpected audio buffer.")
+    return {"waveform": waveform, "sample_rate": prepared.sample_rate}
 
 
 def turns_from_output(output: object) -> list[SpeakerTurn]:

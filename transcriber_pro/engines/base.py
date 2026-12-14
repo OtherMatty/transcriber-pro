@@ -14,12 +14,17 @@ from transcriber_pro.progress import ProgressReporter
 
 
 class SpeechSegment:
-    """One block of words from the speech engine, with times in seconds."""
+    """One block of words from the speech engine, with times in seconds.
 
-    def __init__(self, start: float, end: float, text: str) -> None:
+    `words` is set when the engine has a time for each word. The pipeline
+    uses those times to start a new line when the speaker changes.
+    """
+
+    def __init__(self, start: float, end: float, text: str, words: list | None = None) -> None:
         self.start = start
         self.end = end
         self.text = text
+        self.words = words
 
 
 class SpeechResult:

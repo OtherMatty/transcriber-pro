@@ -10,13 +10,16 @@ from transcriber_pro.errors import TranscriberError
 from transcriber_pro.progress import ProgressReporter, format_clock
 from transcriber_pro.transcript import (
     Speaker,
+    TimedWord,
     Transcript,
     TranscriptLine,
     SpeakerTurn,
     assign_speakers,
+    group_words_into_lines,
     rename_speaker,
     render_transcript,
     resolve_output_path,
+    speaker_labels,
     write_transcript,
 )
 
@@ -49,11 +52,12 @@ def test_speaker_numbers_follow_who_spoke_first():
     by_id = {speaker.engine_id: speaker.label for speaker in transcript.speakers}
     assert by_id["SPEAKER_01"] == "Speaker 1"
     assert by_id["SPEAKER_00"] == "Speaker 2"
-    assert transcript.lines[2].speaker_engine_id is None
+    # The last line overlaps nobody. It still gets the nearest speaker.
+    assert transcript.lines[2].speaker_engine_id == "SPEAKER_00"
     text = render_transcript(transcript)
     assert "[00:00:00] Speaker 1: Hello there." in text
     assert "[00:00:01] Speaker 2: Good to see you." in text
-    assert "[00:00:05] No one overlaps this." in text
+    assert "[00:00:05] Speaker 2: No one overlaps this." in text
     assert "SPEAKER_" not in text
     assert "meeting.m4a" in text
     assert "Quality (large-v3-turbo)" in text
@@ -134,6 +138,62 @@ def test_progress_percent_and_heartbeat():
     assert text.count("Transcribing") == 3
     assert "(0%)" in text
     assert "(10%)" in text
+
+
+def test_a_gap_gets_the_nearest_speaker():
+    # 00:03:10 is 190 seconds. The word sits in a gap and takes the nearer turn.
+    lines = [TranscriptLine(190.0, 190.4, "Yep.")]
+    turns = [
+        SpeakerTurn(0.0, 180.0, "SPEAKER_A"),
+        SpeakerTurn(200.0, 220.0, "SPEAKER_B"),
+    ]
+    speakers = assign_speakers(lines, turns)
+    assert lines[0].speaker_engine_id == "SPEAKER_B"
+    assert speakers[0].label == "Speaker 1"
+    text = render_transcript(
+        Transcript(
+            source_name="talk.m4a",
+            mode_label="Quality",
+            model="large-v3-turbo",
+            language="en",
+            duration_seconds=220.0,
+            lines=lines,
+            speakers=speakers,
+        )
+    )
+    assert "[00:03:10] Speaker 1: Yep." in text
+    assert "[00:03:10] Yep." not in text
+
+
+def test_words_split_into_a_new_line_when_the_speaker_changes():
+    words = [
+        TimedWord(0.0, 0.4, "Hello"),
+        TimedWord(0.5, 0.9, "there"),
+        TimedWord(1.2, 1.5, "Yep."),
+    ]
+    turns = [
+        SpeakerTurn(0.0, 1.05, "SPEAKER_A"),
+        SpeakerTurn(1.1, 2.0, "SPEAKER_B"),
+    ]
+    lines = group_words_into_lines(words, turns)
+    speakers = speaker_labels(lines)
+    assert [(line.speaker_engine_id, line.text, line.start) for line in lines] == [
+        ("SPEAKER_A", "Hello there", 0.0),
+        ("SPEAKER_B", "Yep.", 1.2),
+    ]
+    text = render_transcript(
+        Transcript(
+            source_name="talk.wav",
+            mode_label="Fast",
+            model="small.en",
+            language="en",
+            duration_seconds=2.0,
+            lines=lines,
+            speakers=speakers,
+        )
+    )
+    assert "[00:00:00] Speaker 1: Hello there" in text
+    assert "[00:00:01] Speaker 2: Yep." in text
 
 
 def test_equal_overlap_keeps_the_earlier_turn():

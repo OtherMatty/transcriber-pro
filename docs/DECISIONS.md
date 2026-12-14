@@ -4,6 +4,16 @@ Newest entries are at the top. Each entry records the date, what was decided, wh
 
 The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. They have not been timed on the owner's machines yet.
 
+<a id="first-windows-test"></a>
+
+## 2026-12-14 — First Windows laptop test, and four fixes
+
+**Decision:** Quality stays the recommended default. The first test on the owner's Windows 11 laptop passed: install, help, the capability command, Fast, and Quality. Four problems from that test are fixed. An m4a is decoded to 16 kHz mono in memory before speaker recognition, instead of handing the file path to pyannote. Both modes turn off carrying the previous sentence forward, keep voice-activity detection on, and drop a segment that is the same 1- to 3-word phrase repeated more than four times. A word that overlaps no speaker turn gets the nearest speaker. Words are timed, and a speaker change starts a new line. A settings file that is only a token starting with `hf_` is accepted. The recommended line is still `hf_token=hf_...`.
+
+**Why:** The laptop is the machine this app is for. Quality is the better transcript, and that run worked, so it stays the default the user sees. The m4a failure was a short read inside pyannote (477888 samples instead of 480000 for a 10 second chunk). A finished 16 kHz buffer does not have that gap. The repeated phrase was written after the real speech had ended. A short "Yep." landed in a gap and had no label. Fast's long segments hid a speaker change in the middle of a line. The token file was easy to save as the bare token, with no `hf_token=` in front.
+
+**More:** [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md). Naming speakers in the app is still later. On this test the owner renamed Speaker 1 and Speaker 2 with a find-and-replace in the text file. That idea is in [docs/ROADMAP.md](ROADMAP.md).
+
 <a id="build-order"></a>
 
 ## 2026-12-13 — Build order for the first code

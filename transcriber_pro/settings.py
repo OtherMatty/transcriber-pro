@@ -15,7 +15,22 @@ DEVICE = "cpu"
 COMPUTE_TYPE = "int8"
 BEAM_SIZE = 5
 # Silence is skipped. Meetings have pauses, and this keeps the job shorter.
+# The silence gap is 500 ms so a tail of noise after the last word is less
+# likely to be treated as speech. Pads are short so a speaker change is
+# not glued to the next voice.
 VAD_FILTER = True
+VAD_PARAMETERS = {
+    "threshold": 0.5,
+    "min_speech_duration_ms": 250,
+    "min_silence_duration_ms": 500,
+    "speech_pad_ms": 200,
+}
+# Carrying the previous sentence forward makes a stuck phrase repeat.
+CONDITION_ON_PREVIOUS_TEXT = False
+COMPRESSION_RATIO_THRESHOLD = 2.4
+LOG_PROB_THRESHOLD = -1.0
+NO_SPEECH_THRESHOLD = 0.6
+WORD_TIMESTAMPS = True
 # One recording at a time. num_workers > 1 would hold extra copies in memory.
 NUM_WORKERS = 1
 

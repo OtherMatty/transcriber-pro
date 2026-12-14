@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from transcriber_pro.capability import check_mode_fits
-from transcriber_pro.config import read_hf_token
+from transcriber_pro.config import config_token_hint, read_hf_token
 from transcriber_pro.engines.registry import build_speaker_engine, build_speech_engine
 from transcriber_pro.errors import TranscriberError, public_error
 from transcriber_pro.progress import ProgressReporter, format_clock
@@ -26,10 +26,13 @@ from transcriber_pro.settings import (
     validate_language,
 )
 from transcriber_pro.transcript import (
+    TimedWord,
     Transcript,
     TranscriptLine,
     assign_speakers,
+    group_words_into_lines,
     resolve_output_path,
+    speaker_labels,
     write_transcript,
 )
 
@@ -94,6 +97,10 @@ def transcribe_file(
     reporter = progress if progress is not None else ProgressReporter()
     token = read_hf_token()
     speakers_on, note = decide_speakers(speakers, token)
+    if not speakers_on and speakers is not False:
+        hint = config_token_hint()
+        if hint:
+            note = hint
 
     reporter.message("Transcriber Pro")
     reporter.message(
@@ -142,11 +149,7 @@ def transcribe_file(
             turns = []
             speakers_used = False
 
-    lines = [
-        TranscriptLine(start=segment.start, end=segment.end, text=segment.text)
-        for segment in speech.segments
-    ]
-    speaker_rows = assign_speakers(lines, turns) if turns else []
+    lines, speaker_rows = _lines_for_transcript(speech.segments, turns)
     transcript = Transcript(
         source_name=source.name,
         mode_label=selected.label,
@@ -175,6 +178,28 @@ def transcribe_file(
         speakers_used=speakers_used and bool(speaker_rows),
         note=note,
     )
+
+
+def _lines_for_transcript(segments, turns):
+    """Segment lines, or one line per speaker run when word times exist."""
+    has_words = any(getattr(segment, "words", None) for segment in segments)
+    if turns and has_words:
+        words: list[TimedWord] = []
+        for segment in segments:
+            if segment.words:
+                words.extend(segment.words)
+                continue
+            text = " ".join((segment.text or "").split())
+            if text:
+                words.append(TimedWord(segment.start, segment.end, text))
+        lines = group_words_into_lines(words, turns)
+        return lines, speaker_labels(lines)
+    lines = [
+        TranscriptLine(start=segment.start, end=segment.end, text=segment.text)
+        for segment in segments
+    ]
+    speaker_rows = assign_speakers(lines, turns) if turns else []
+    return lines, speaker_rows
 
 
 def _speaker_kept_words(exc: BaseException) -> str:

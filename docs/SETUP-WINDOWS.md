@@ -4,13 +4,23 @@ This guide is for a person who has not installed Python and has not used a termi
 
 Transcriber Pro turns one audio or video file on your computer into a text file. The recording stays on this computer. The app does not upload it. The first run downloads a speech model. After that, you can run with the network off.
 
-**What was checked.** On Linux, this guide's install commands were run, including the CPU PyTorch line and pyannote.audio. A short public-domain clip was transcribed in Fast and in Quality, and both were run again with `--offline`. The Windows clicks were not run on a Windows 11 PC. Each Windows-only step is marked **Unverified on Windows.**
+**What was checked.** On 14 December 2026 the owner ran this setup on his Windows 11 laptop (HP EliteBook, Intel Core i7-8665U, 4 cores and 8 threads, 32 GB of memory, no NVIDIA graphics card). Install, `transcriber-pro --help`, `transcriber-pro capability`, Fast, and Quality all worked. Python was 3.12.10. PyTorch was the CPU build. ffmpeg was 9.1, the shared build, installed with `winget` as `Gyan.FFmpeg.Shared`. The same install commands were also run on Linux. Steps that the laptop test did not cover are marked **Unverified on Windows.**
 
 You need about 10 GB of free disk space. Quality's speech model is about 1.6 GB. Fast's is about 484 MB. The speaker-recognition libraries took about 1.6 GB of disk on Linux.
 
 ## 1. Install Python 3.12.10
 
 Use this exact version. The big Download button on the python.org homepage may offer a newer Python. This app is built for 3.12. A newer one can fail to install the speaker libraries.
+
+On the laptop that ran the first real test, another Python was already installed. Check before you install.
+
+Open PowerShell (step 2 tells you how, if you have not used it) and type:
+
+```powershell
+py --list
+```
+
+You will see a list of Python versions. If `3.12` is already there, skip this install and go to step 3. If you see something else, such as 3.14, and you do not see 3.12, install 3.12.10 alongside it. Leave the other Python where it is.
 
 1. Open a web browser.
 2. Go to this address. You can copy it and paste it into the address bar:
@@ -23,7 +33,7 @@ Use this exact version. The big Download button on the python.org homepage may o
 6. On the first screen of the installer there are two buttons, **Install Now** and **Customize installation**, and tick boxes underneath. **Unverified on Windows.** The wording of the tick boxes is the wording from the Python 3.12 installer:
 
    - **Use admin privileges when installing py.exe.** Leave this ticked if you are the administrator of this PC. If Windows will not let you approve the prompt, clear the tick.
-   - **Add python.exe to PATH.** This box starts empty. Tick it. This is the step people miss. The box may instead say **Add Python to PATH**. Tick that one.
+   - **Add python.exe to PATH.** If `py --list` already showed a Python, leave this box empty. The `py` launcher is already on the computer, and ticking the box can point `python` at the wrong version. If `py --list` failed because `py` was not recognized, tick this box. It may instead say **Add Python to PATH**.
 
 7. Click **Install Now**. Do not click Customize installation.
 8. Wait until it says the setup was successful.
@@ -58,7 +68,7 @@ Python 3.12.10
 
 If the window says `py is not recognized` or `Python was not found`, close PowerShell, open it again, and try once more. The PATH tick box only takes effect in a new window. If it still fails, go back to step 1 and confirm the **Add python.exe to PATH** box was ticked, then install again.
 
-If the number is 3.13, 3.14, 3.15, or anything other than 3.12.10, stop. The homepage installer was used. Install 3.12.10 from the link above, then use `py -3.12` in the later steps so the other Python is left alone.
+If the number is 3.13, 3.14, 3.15, or anything other than 3.12.10, `py -3.12` is not the Python you just installed. Run `py --list` again. Install 3.12.10 from the link above if 3.12 is missing, and keep using `py -3.12` in the later steps so the other Python is left alone. The laptop test had another Python installed and still used 3.12.10 this way.
 
 ## 4. Get the code
 
@@ -291,7 +301,7 @@ New-Item -ItemType Directory -Force -Path "$env:APPDATA\TranscriberPro"
 notepad "$env:APPDATA\TranscriberPro\config.txt"
 ```
 
-Notepad opens. Type one line. Paste your real token after the equals sign. No spaces around the equals sign. No quotes.
+Notepad opens. Type one line. The line must start with `hf_token=`, then your token. Pasting only the token, with no `hf_token=` in front of it, is easy to do and used to be ignored. The app now also accepts a file that is nothing but the token on one line, as long as that line starts with `hf_`. The form below is the one to use. No spaces around the equals sign. No quotes.
 
 ```text
 hf_token=hf_paste_the_real_token_here
@@ -301,7 +311,15 @@ Save the file and close Notepad. The folder is:
 
 `C:\Users\YOURNAME\AppData\Roaming\TranscriberPro\config.txt`
 
-That is not the project folder. Do not save the file into the project. **Unverified on Windows.**
+That is not the project folder. Do not save the file into the project.
+
+Check the line from PowerShell. This prints `True` when the recommended line is there:
+
+```powershell
+Select-String -Path "$env:APPDATA\TranscriberPro\config.txt" -Pattern '^\s*hf_token\s*=\s*hf_' -Quiet
+```
+
+If it prints nothing, or `False`, open the file again. The first text on the line should be `hf_token=hf_`.
 
 The token lasts until you delete that file. An environment variable named `HF_TOKEN` is another way, and it wins over the file, but it lasts only for that PowerShell window. The file is the one to use.
 
@@ -309,10 +327,10 @@ The token lasts until you delete that file. An environment variable named `HF_TO
 
 Speaker recognition reads audio with ffmpeg. Speech-to-text does not need this step, because its reader brings its own copy. Speaker labels do.
 
-Try this first. **Unverified on Windows.**
+This is the install that worked on the laptop test. It is the shared build, which speaker recognition needs.
 
 ```powershell
-winget install --id Gyan.FFmpeg -e --source winget
+winget install --id Gyan.FFmpeg.Shared -e --source winget
 ```
 
 Close PowerShell, open it again, `cd` back to the project, and turn the virtual environment on again (step 8). Then:
@@ -321,7 +339,7 @@ Close PowerShell, open it again, `cd` back to the project, and turn the virtual 
 ffmpeg -version
 ```
 
-You want a few lines that start with `ffmpeg version`. If the command is not recognized, or a later speaker run says ffmpeg is missing, use the shared zip instead. TorchCodec needs the shared libraries (DLL files), not a build that hides them inside one program file.
+You want a few lines that start with `ffmpeg version`. On the laptop test this was ffmpeg 9.1. If the command is not recognized, close PowerShell, open it again, and try once more so the new Path is picked up. If it is still missing, use the shared zip below. TorchCodec needs the shared libraries (DLL files), not a build that hides them inside one program file. The zip steps were not needed on the laptop test. **Unverified on Windows.**
 
 1. Go to `https://github.com/GyanD/codexffmpeg/releases/latest`. **Unverified on Windows.**
 2. Under Assets, download the `.zip` file whose name contains `win64-gpl-shared`. The version number in the name changes. Do not download a file that does not contain `shared`.
@@ -409,6 +427,8 @@ transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a" --mode fast --no
 
 Speaker labels stay off until the torch install succeeds and you install again with `python -m pip install -e .`.
 
+**The window says the settings file does not contain a usable token.** Open `config.txt`. The line should be `hf_token=hf_...`. A file that is only the token, starting with `hf_`, also works. Run the `Select-String` check in step 15.4.
+
 **`401`, `403`, `gated`, or `access to model is restricted`.** The token is missing, it is from a different account, or the model terms were not accepted. Open `https://huggingface.co/pyannote/speaker-diarization-community-1` while logged in, accept the terms, and check the line in `config.txt`. The words of the transcript are still saved when speaker recognition fails after transcription has finished.
 
 **ffmpeg or torchcodec error during speaker recognition.** Do step 15.5. Speech-to-text can still succeed. The text file keeps the words.
@@ -427,16 +447,18 @@ Speaker labels stay off until the torch install succeeds and you install again w
 
 **Antivirus locks a model file.** Exclude `C:\Users\YOURNAME\AppData\Local\TranscriberPro` from real-time scanning, or wait and run the command again. **Unverified on Windows.**
 
-## 19. What this guide did not run on Windows
+## 19. What the laptop test covered
 
-These were not clicked through on a Windows 11 PC for this change:
+On 14 December 2026, on the owner's Windows 11 laptop, these worked: installing with Python 3.12.10, the CPU PyTorch command, `Gyan.FFmpeg.Shared` (ffmpeg 9.1), `transcriber-pro --help`, `transcriber-pro capability`, Fast, and Quality.
 
-- The Python installer tick boxes, including the exact label **Add python.exe to PATH**
-- PowerShell, execution policy, and Activate.ps1
-- Download ZIP, Extract All, and hidden `AppData` folders
-- The CPU PyTorch wheel install on Windows
-- The Hugging Face sign-up, token page, and the Agree button on the model page
-- winget ffmpeg and the shared zip, and adding that folder to Path
-- Sound Recorder, Notepad, sleep settings, and airplane mode
+These were not part of that test, so treat them as **Unverified on Windows** until someone tries them again:
 
-The speech command itself, Fast mode, Quality mode, and `--offline` were run on Linux. See the pull request for the transcript text from that short clip. Your own clip stays off GitHub.
+- The exact words on the Python installer buttons
+- PowerShell execution policy and Activate.ps1, if that window has never allowed scripts
+- Download ZIP and Extract All
+- The Hugging Face sign-up pages and the Agree button
+- The manual ffmpeg zip, when winget is not used
+- Sound Recorder, sleep settings, and airplane mode
+- The four fixes made after that test: m4a speaker audio, cutting a repeated phrase, a label for a short gap, and a new line when the speaker changes
+
+Fast, Quality, and `--offline` were also run on Linux, on a short public-domain clip. See the pull request for that text. Your own clip stays off GitHub.
