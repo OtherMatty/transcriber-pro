@@ -177,9 +177,10 @@ def test_requesting_speakers_without_a_token_does_not_start(tmp_path):
         )
 
 
-def test_missing_file_is_a_user_error(tmp_path):
+def test_missing_file_is_a_user_error(tmp_path, capsys):
     code = main(["transcribe", str(tmp_path / "missing.wav"), "--mode", "fast"])
     assert code == 2
+    assert "Could not find the file" in capsys.readouterr().err
 
 
 def test_cli_defaults_to_quality_and_can_switch_to_fast(monkeypatch, tmp_path):
@@ -211,10 +212,13 @@ def test_verbose_after_the_command_is_accepted(monkeypatch, tmp_path):
     assert caught.value.code == 0
 
 
-def test_capability_command_mentions_the_open_issue(capsys):
+def test_capability_command_prints_verdicts(capsys):
     code = main(["capability"])
     assert code == 0
-    assert "issue #11" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Quality (large-v3-turbo)" in out
+    assert "Fast (small.en)" in out
+    assert "OK" in out or "slow" in out or "won't fit" in out
 
 
 def test_decide_speakers():

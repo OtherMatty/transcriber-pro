@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: a command-line prototype can transcribe one file. The browser page, renaming speakers, and the full capability check are not built yet. Check an item off when it is done.
+Status: a command-line prototype can transcribe one file, and it can say whether Quality and Fast will run on this computer. The browser page and renaming speakers are not built yet. Check an item off when it is done.
 
 Versions ship in order. v0.2 waits until v0.1 is done, and the same for the later versions.
 
@@ -12,9 +12,9 @@ Styled Word export has moved out of v0.1. It is the next step, v0.2. Speaker nam
 
 Drop in one recording. Get a transcript with Speaker 1 / Speaker 2 that can be renamed, saved as a plain text file, fully offline.
 
-The page has a Quality / Fast toggle. **Quality** is the default (Whisper large-v3-turbo). **Fast** uses Whisper small.en. Both run through faster-whisper on the CPU. Speakers use pyannote (community-1).
+**Quality** is the default (Whisper large-v3-turbo). **Fast** uses Whisper small.en. Both run through faster-whisper on the CPU. Speakers use pyannote (community-1). The command line picks the mode with `--mode`. A page with a toggle is later.
 
-On first launch, a capability check looks at this computer, shows a realistic time estimate, and greys out a model that will not fit.
+`transcriber-pro capability` prints a verdict for each mode (OK, slow, or won't fit) and a rough time for a 5-minute recording. `transcribe` stops when a mode will not fit, unless `--force` is set. A slow verdict prints a warning and continues. The later GUI greys out a mode from these same verdicts.
 
 - [x] Pick a speech-to-text engine that runs on the machine, with no upload. Chosen: faster-whisper. See the [decision log](DECISIONS.md#speech-to-text).
 - [x] Pick a speaker-recognition package. Chosen: pyannote (community-1). See the [decision log](DECISIONS.md#speaker-recognition).
@@ -22,10 +22,10 @@ On first launch, a capability check looks at this computer, shows a realistic ti
 - [x] Transcribe one recording to text with no network call (command-line prototype, [issue #5](https://github.com/OtherMatty/transcriber-pro/issues/5))
 - [ ] Label speakers as Speaker 1, Speaker 2, and so on, and let the user rename them. The command writes Speaker 1, Speaker 2 when a token is set. Renaming is not built yet.
 - [x] Offer Quality (default) and Fast as a setting, with no rebuild to switch
-- [ ] On first launch, detect CPU cores, RAM, free memory, and whether there is a graphics card. Show Quality and Fast with a time estimate for this machine. Grey out models that will not fit. Improve the estimates from real runs over time. A facts-only hook exists (`transcriber-pro capability`). Estimates are [issue #11](https://github.com/OtherMatty/transcriber-pro/issues/11).
+- [x] On the command line, detect CPU cores, RAM, free memory, and whether there is an NVIDIA graphics card. Show Quality and Fast with a verdict and a rough time for a 5-minute recording. Stop a mode that will not fit unless `--force` is set. The GUI will grey out from the same verdicts. See [issue #11](https://github.com/OtherMatty/transcriber-pro/issues/11).
 - [x] Save the transcript as a plain text file in a folder the user picks (`--out`, or next to the recording). See [issue #12](https://github.com/OtherMatty/transcriber-pro/issues/12).
 
-**Done when:** one recording goes in, and a plain text transcript comes out, with speakers that can be renamed, fully offline. The first launch shows which modes this computer can run, and about how long they will take.
+**Done when:** one recording goes in, and a plain text transcript comes out, with speakers that can be renamed, fully offline. `transcriber-pro capability` shows which modes this computer can run, and about how long a 5-minute recording will take. `transcribe` will not start a mode that will not fit.
 
 ## v0.2 — Styled Word file
 

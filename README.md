@@ -46,9 +46,9 @@ Those items stay on the roadmap. They are not part of the first transcript.
 
 ## Milestone v0.1 — First transcript
 
-Drop in one recording and get back a transcript with Speaker 1 / Speaker 2 that can be renamed, saved as a plain text file, fully offline. Quality is the default speed. Fast is available on the same page. On first launch, the app checks the computer and shows which modes will fit, with a time estimate.
+Drop in one recording and get back a transcript with Speaker 1 / Speaker 2 that can be renamed, saved as a plain text file, fully offline. Quality is the default speed. Fast is `--mode fast`.
 
-A command-line prototype covers transcription, the Quality / Fast switch, and the plain text file. Speaker labels are written when a Hugging Face token is set. Renaming those labels, the browser page, and the full capability check are still open. See [docs/ROADMAP.md](docs/ROADMAP.md).
+A command-line prototype covers transcription, the Quality / Fast switch, the plain text file, and a capability check. Speaker labels are written when a Hugging Face token is set. Renaming those labels and the browser page are still open. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 **Done when:**
 
@@ -57,7 +57,7 @@ A command-line prototype covers transcription, the Quality / Fast switch, and th
 - Those labels can be renamed before saving.
 - The user can pick Quality (the default) or Fast.
 - The result saves as a plain text file in a folder the user chooses.
-- On first launch, the app detects CPU cores, RAM, free memory, and whether there is a graphics card. It shows Quality and Fast with a realistic time estimate, and greys out any model that will not fit.
+- `transcriber-pro capability` shows CPU cores, RAM, free memory, and whether an NVIDIA graphics card is present. Quality and Fast each get a verdict (OK, slow, or won't fit) and a rough time for a 5-minute recording. `transcribe` stops if the chosen mode will not fit, unless `--force` is set. The later GUI greys out a mode from these same verdicts.
 - No recording or transcript is uploaded by the app.
 
 **Next (v0.2):** a styled Word file (`.docx`), using the open-source python-docx library. See [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -81,7 +81,7 @@ Decisions so far are in [docs/DECISIONS.md](docs/DECISIONS.md). The engine compa
 - **Speech-to-text.** faster-whisper, on the CPU, with no account. Quality uses large-v3-turbo and is the default. Fast uses small.en.
 - **Speaker recognition.** pyannote (community-1) is the default. Senko is an optional faster plug-in.
 - **v0.1 file.** A plain text file in a folder the user chooses. A styled Word file is v0.2.
-- **First launch.** A capability check shows what this computer can run, with a time estimate.
+- **First launch.** `transcriber-pro capability` shows what this computer can run, with a verdict and a rough time.
 
 **Still open:**
 
@@ -103,10 +103,11 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install torch torchaudio torchcodec --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -e .
+transcriber-pro capability
 transcriber-pro transcribe path/to/recording.m4a --mode fast
 ```
 
-On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode fast` to use Quality, which is the default. A second run can add `--offline` once the models are on the computer. The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
+On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode fast` to use Quality, which is the default. `capability` prints OK, slow, or won't fit for Quality and Fast, with a rough time for a 5-minute recording. If the chosen mode will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
 
 ## Libraries
 
@@ -151,7 +152,7 @@ Sharing the app with other people is still a separate check, because of the gate
 
 ## Status
 
-Command-line prototype for v0.1, First transcript. The browser page, speaker renaming, and the full capability check are not built yet. Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Milestones: [docs/ROADMAP.md](docs/ROADMAP.md).
+Command-line prototype for v0.1, First transcript. The browser page and speaker renaming are not built yet. Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Milestones: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 

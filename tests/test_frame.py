@@ -155,24 +155,24 @@ def test_meminfo_and_cpuinfo_parsers():
     assert cores == 2
 
 
-def test_capability_hook_allows_both_modes_and_names_issue_11():
-    check_mode_fits("fast")
-    check_mode_fits("quality")
-    text = format_machine_report(
-        MachineFacts(
-            logical_cpus=8,
-            physical_cores=4,
-            ram_bytes=32 * 1024**3,
-            available_ram_bytes=16 * 1024**3,
-            nvidia_gpu=False,
-            gpu_names=(),
-        )
+def test_capability_report_names_the_hardware_and_a_verdict():
+    facts = MachineFacts(
+        logical_cpus=8,
+        physical_cores=4,
+        ram_bytes=32 * 1024**3,
+        available_ram_bytes=16 * 1024**3,
+        nvidia_gpu=False,
+        gpu_names=(),
     )
+    check_mode_fits("fast", facts)
+    check_mode_fits("quality", facts)
+    text = format_machine_report(facts)
     assert "8 logical, 4 cores" in text
     assert "32.0 GB" in text
     assert "NVIDIA graphics card: no" in text
-    assert "issue #11" in text
-    assert "not built yet" in text
+    assert "Quality (large-v3-turbo): OK" in text
+    assert "Fast (small.en): OK" in text
+    assert "not built yet" not in text
 
 
 def test_this_machine_reports_cpu_and_memory():
