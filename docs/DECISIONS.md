@@ -4,6 +4,16 @@ Newest entries are at the top. Each entry records the date, what was decided, wh
 
 The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. They have not been timed on the owner's machines yet.
 
+<a id="windows-retest"></a>
+
+## 2026-12-14 — Retest passed, and the prototype is in
+
+**Decision:** The command-line prototype for issue #5 is complete. Matty merged [pull request #14](https://github.com/OtherMatty/transcriber-pro/pull/14) (merge commit b46d1f6). Quality stays the recommended default.
+
+**Why:** The four fixes were retested the same day on the owner's Windows 11 laptop, New-Sky, against a 5 minute 44 second recording with two speakers. Quality and Fast both ran. The m4a did not crash speaker recognition. The repeated phrase at the end of the speech did not come back. Every line had a speaker label. Fast started a new line when the speaker changed. Quality was clearly the more accurate transcript.
+
+**More:** The earlier entry, [First Windows laptop test, and four fixes](#first-windows-test), is the first run and the fixes. Renaming speakers, the page, and the full capability check are still open. See [docs/ROADMAP.md](ROADMAP.md).
+
 <a id="first-windows-test"></a>
 
 ## 2026-12-14 — First Windows laptop test, and four fixes

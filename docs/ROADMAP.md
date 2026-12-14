@@ -72,7 +72,11 @@ PDF and HTML, and a polish pass on the Word file. The v0.2 Word file only has to
 
 ## Future ideas
 
+The command line is the prototype. These wait until that backend is dialed in.
+
+- [ ] A lightweight GUI, built after the backend is dialed in. Whimsical, and still professional. The look is a retro old operating system, or a game console. It stays on this computer.
 - [ ] Let the user name speakers in the app. On the first Windows laptop test, Speaker 1 and Speaker 2 were renamed with a manual find-and-replace in the text file. The app still writes Speaker 1 and Speaker 2. Each label keeps the engine id, so a later rename can change the words and leave the voice attached.
+- [ ] At a speaker change, the first word of the new speaker's sentence sometimes stays on the previous speaker's line. Two shapes from the retest: "I" left behind, then "think I have...", and "And" left behind, then "she was...". Likely a small tweak to how a word is matched to the speaker turn at the boundary.
 
 ## Later
 
