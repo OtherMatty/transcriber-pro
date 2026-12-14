@@ -4,6 +4,88 @@ Newest entries are at the top. Each entry records the date, what was decided, wh
 
 The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. They have not been timed on the owner's machines yet.
 
+<a id="first-windows-test"></a>
+
+## 2026-12-14 — First Windows laptop test, and four fixes
+
+**Decision:** Quality stays the recommended default. The first test on the owner's Windows 11 laptop passed: install, help, the capability command, Fast, and Quality. Four problems from that test are fixed. An m4a is decoded to 16 kHz mono in memory before speaker recognition, instead of handing the file path to pyannote. Both modes turn off carrying the previous sentence forward, keep voice-activity detection on, and drop a segment that is the same 1- to 3-word phrase repeated more than four times. A word that overlaps no speaker turn gets the nearest speaker. Words are timed, and a speaker change starts a new line. A settings file that is only a token starting with `hf_` is accepted. The recommended line is still `hf_token=hf_...`.
+
+**Why:** The laptop is the machine this app is for. Quality is the better transcript, and that run worked, so it stays the default the user sees. The m4a failure was a short read inside pyannote (477888 samples instead of 480000 for a 10 second chunk). A finished 16 kHz buffer does not have that gap. The repeated phrase was written after the real speech had ended. A short "Yep." landed in a gap and had no label. Fast's long segments hid a speaker change in the middle of a line. The token file was easy to save as the bare token, with no `hf_token=` in front.
+
+**More:** [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md). Naming speakers in the app is still later. On this test the owner renamed Speaker 1 and Speaker 2 with a find-and-replace in the text file. That idea is in [docs/ROADMAP.md](ROADMAP.md).
+
+<a id="build-order"></a>
+
+## 2026-12-13 — Build order for the first code
+
+**Decision:** Build the frame first, then prove one file end to end on Fast, then make sure Quality works. Quality stays the default the user sees. Fast is the switch. The frame is two plug-in slots (speech-to-text, then speaker recognition), and the model size is a setting. The capability check from issue #11 is a hook in this prototype: the app can read CPU count, memory, and whether an NVIDIA graphics card is present, and the transcribe path calls `check_mode_fits` so a later version can estimate time and grey out a mode. This prototype does not estimate time and does not block a mode. Senko and NVIDIA Parakeet are named as later plug-ins and are not built.
+
+**Why:** The owner's method is the one he used on cars: get it running and safe before adding power, on a chassis that can take the later torque. Fast (small.en, CPU, int8) is the safe first proof, on a short clip. Quality (large-v3-turbo) is the setting he wants selected, so it is wired and remains the default. large-v3 stays out.
+
+**More:** [Issue #5](https://github.com/OtherMatty/transcriber-pro/issues/5). The slots were already decided in [Swappable engines](#plug-in-slots). The check that is not built yet is [issue #11](https://github.com/OtherMatty/transcriber-pro/issues/11). Setup and the manual check are in [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md) and [docs/MANUAL-TEST.md](MANUAL-TEST.md).
+
+<a id="speaker-line-matching"></a>
+
+## 2026-12-13 — How a line gets its speaker
+
+**Decision:** Speech-to-text runs first. That model is released from memory. Then speaker recognition runs. Each transcript segment is labeled with the speaker turn that overlaps it the most. Ties keep the earlier turn. The turns come from pyannote's exclusive timeline, which has one speaker at a time. Word-by-word timestamps are not used yet. Speaker 1 is whoever speaks first, then Speaker 2, and so on. Each label keeps the engine's own id behind it, so a later rename changes the words in the file and leaves the id alone.
+
+**Why:** The research already said to run the steps one after the other, so a small computer does not hold both models at once, and to match timestamps to the "who spoke when" timeline. Exclusive turns were built for lining up with a transcript. Segment labels are enough for this prototype. If a segment lumps two people together, word timestamps can be a later change. Numbering by first appearance matches how a person reads a meeting. Renaming is a later issue. The id is what makes that rename possible without losing track of the voice.
+
+**More:** [Architecture for the speed/quality toggle](research/stt-engines.md#architecture). The text file shows the label only, not the engine id.
+
+<a id="cpu-runtime"></a>
+
+## 2026-12-13 — CPU runtime settings for the first engine
+
+**Decision:** faster-whisper runs on the CPU with int8, beam size 5, and voice-activity detection on, so silence is skipped. The thread count is the number of logical processors (8 on the dev laptop). One recording at a time. This prototype always uses the CPU, even if an NVIDIA card is present later. Intel UHD 620 is not used.
+
+**Why:** CPU and int8 were already chosen. Beam size 5 is the setting behind the published speed estimates. Skipping silence makes a meeting with pauses finish sooner. Using every logical processor matches the 8-thread shape of the dev laptop. A graphics card is not part of this prototype. The dev laptop does not have one the models can use.
+
+**More:** [Speech-to-text engine](#speech-to-text) and [Processing time](research/stt-engines.md#processing-time).
+
+<a id="no-phone-home"></a>
+
+## 2026-12-13 — Speaker labels, and no phone-home
+
+**Decision:** Speaker recognition runs only when a Hugging Face token is available, unless the user passes `--no-speakers`. If there is no token, the app transcribes the words, skips speakers, and prints where to read the setup steps. If the user passes `--speakers` and there is no token, the app stops before the long job. If the words succeed and speaker recognition then fails, the words are still saved. pyannote's telemetry is turned off before that library is imported (`PYANNOTE_METRICS_ENABLED=0`). It is on by default in the library and would send anonymous usage metrics to pyannote. Hugging Face's download telemetry is turned off too. The app never calls the pyannoteAI cloud client, even though installing pyannote.audio also installs that client. A second run can be forced offline with `--offline`.
+
+**Why:** The token and the model terms are a one-time step the owner accepted for his own use. A missing token should not block the transcript. A long speech job should not be thrown away because the speaker step failed. Telemetry and the cloud client would send information off the machine. Recordings may contain personal or health information. The app does not do that.
+
+**More:** [Speaker recognition](#speaker-recognition). pyannote documents the telemetry switch in its readme. The model license is still CC-BY-4.0 and gated. Sharing the app with anyone else is still a separate check.
+
+<a id="cli-prototype"></a>
+
+## 2026-12-13 — Command line first
+
+**Decision:** This prototype is a command, `transcriber-pro transcribe <file>`. Quality is the default. Fast is `--mode fast`. The text file is written next to the recording, or to the file or folder given with `--out`. The file records the recording's name, not the full folder path. The local browser-style page is still the plan for v0.1. It is not in this change.
+
+**Why:** The page needs the engines to work first. A command is enough to prove one file becomes a transcript, and the same engine slots can sit behind the page later. Leaving the full folder path out of the text file means a copy of the transcript does not include the user folder name. Issue #9 is unchanged: the page is still the shape of v0.1.
+
+**More:** [App shape for v0.1](#app-shape). [Issue #9](https://github.com/OtherMatty/transcriber-pro/issues/9). [Issue #12](https://github.com/OtherMatty/transcriber-pro/issues/12) is the text file. [Issue #5](https://github.com/OtherMatty/transcriber-pro/issues/5) is this prototype.
+
+<a id="config-location"></a>
+
+## 2026-12-13 — Where settings and models live
+
+**Decision:** The Hugging Face token lives outside the repo. On Windows it is `%APPDATA%\TranscriberPro\config.txt` (one line, `hf_token=...`). On Linux and macOS it is `~/.config/transcriber-pro/config.txt`, or `$XDG_CONFIG_HOME/transcriber-pro/config.txt` when that variable is set. A real `HF_TOKEN` or `HUGGING_FACE_HUB_TOKEN` environment variable wins over the file. A placeholder such as `hf_paste_your_token_here` is ignored. Models download to `%LOCALAPPDATA%\TranscriberPro\models` on Windows, and to `~/.cache/transcriber-pro/models` on Linux and macOS (or under `$XDG_CACHE_HOME`). `TRANSCRIBER_PRO_CACHE` can point somewhere else. Nothing in those folders is committed.
+
+**Why:** A token in the repo would be public. A known folder means a person can find the models and can tell that a second run did not download them again. The environment variable is the usual Hugging Face name, so a token that is already set still works. The app uses its own model folder, not a shared cache from some other program, so the setup guide can point at one place.
+
+**More:** [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md). Privacy rules in [README.md](../README.md#privacy-rules).
+
+<a id="python-packaging"></a>
+
+## 2026-12-13 — Python 3.12.10 and how the app is installed
+
+**Decision:** The app is a Python package installed with pip into a virtual environment. The Windows guide uses Python 3.12.10, the last 3.12 release that still has a Windows installer (`python-3.12.10-amd64.exe` from python.org). The package accepts Python 3.11 and 3.12 only. The command is `transcriber-pro`. On Windows, install the CPU build of PyTorch before the rest of the app, from the CPU wheel index, so this laptop does not download an NVIDIA build it cannot use.
+
+**Why:** pyannote.audio 4.1 needs Python 3.11 or newer. The PyTorch wheels that speaker recognition needs are known on 3.12. Newer Python releases (3.13 and above, including whatever the python.org homepage button offers) can fail to find a matching wheel. 3.12.10 is the installer a person can click. Later 3.12 releases are source-only and have no Windows installer. A virtual environment keeps this app's libraries off the rest of the computer. The CPU wheel index avoids a multi-gigabyte NVIDIA download on a machine with Intel UHD 620 only.
+
+The current faster-whisper release on PyPI (1.2.1) passes `metadata_errors` to PyAV, and PyAV 19 removed that argument. A fresh install would fail on the first recording. The app drops that argument when PyAV is 19 or newer, in this process only. It does not fork faster-whisper. When a faster-whisper release includes the upstream fix, the workaround can go.
+
+**More:** [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md). Speech-to-text still needs no account. Speaker recognition adds PyTorch, which is BSD-licensed.
+
 <a id="test-machines"></a>
 
 ## 2026-12-09 — Where we build and test

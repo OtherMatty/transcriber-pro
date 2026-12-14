@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: planning (research done). Nothing here is built yet. Check an item off when it is done.
+Status: a command-line prototype can transcribe one file. The browser page, renaming speakers, and the full capability check are not built yet. Check an item off when it is done.
 
 Versions ship in order. v0.2 waits until v0.1 is done, and the same for the later versions.
 
@@ -19,11 +19,11 @@ On first launch, a capability check looks at this computer, shows a realistic ti
 - [x] Pick a speech-to-text engine that runs on the machine, with no upload. Chosen: faster-whisper. See the [decision log](DECISIONS.md#speech-to-text).
 - [x] Pick a speaker-recognition package. Chosen: pyannote (community-1). See the [decision log](DECISIONS.md#speaker-recognition).
 - [ ] Check the pyannote model license before anyone else uses the app
-- [ ] Transcribe one recording to text with no network call
-- [ ] Label speakers as Speaker 1, Speaker 2, and so on, and let the user rename them
-- [ ] Offer Quality (default) and Fast as a setting, with no rebuild to switch
-- [ ] On first launch, detect CPU cores, RAM, free memory, and whether there is a graphics card. Show Quality and Fast with a time estimate for this machine. Grey out models that will not fit. Improve the estimates from real runs over time.
-- [ ] Save the transcript as a plain text file in a folder the user picks
+- [x] Transcribe one recording to text with no network call (command-line prototype, [issue #5](https://github.com/OtherMatty/transcriber-pro/issues/5))
+- [ ] Label speakers as Speaker 1, Speaker 2, and so on, and let the user rename them. The command writes Speaker 1, Speaker 2 when a token is set. Renaming is not built yet.
+- [x] Offer Quality (default) and Fast as a setting, with no rebuild to switch
+- [ ] On first launch, detect CPU cores, RAM, free memory, and whether there is a graphics card. Show Quality and Fast with a time estimate for this machine. Grey out models that will not fit. Improve the estimates from real runs over time. A facts-only hook exists (`transcriber-pro capability`). Estimates are [issue #11](https://github.com/OtherMatty/transcriber-pro/issues/11).
+- [x] Save the transcript as a plain text file in a folder the user picks (`--out`, or next to the recording). See [issue #12](https://github.com/OtherMatty/transcriber-pro/issues/12).
 
 **Done when:** one recording goes in, and a plain text transcript comes out, with speakers that can be renamed, fully offline. The first launch shows which modes this computer can run, and about how long they will take.
 
@@ -69,6 +69,10 @@ PDF and HTML, and a polish pass on the Word file. The v0.2 Word file only has to
 - [ ] Let the user edit or remove the summary before saving
 
 **Done when:** the app can add a short summary on the machine, and the user can edit or remove it before saving.
+
+## Future ideas
+
+- [ ] Let the user name speakers in the app. On the first Windows laptop test, Speaker 1 and Speaker 2 were renamed with a manual find-and-replace in the text file. The app still writes Speaker 1 and Speaker 2. Each label keeps the engine id, so a later rename can change the words and leave the voice attached.
 
 ## Later
 

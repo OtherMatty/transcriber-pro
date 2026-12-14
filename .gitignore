@@ -65,6 +65,14 @@ output/
 .venv/
 venv/
 env/
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# A token file if someone creates it in the project folder by mistake.
+config.txt
+*.partial
 __pycache__/
 *.py[cod]
 .pytest_cache/

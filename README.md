@@ -2,7 +2,7 @@
 
 A fully local, offline desktop app that turns a recording into a transcript on your own computer. Nothing is uploaded, there is no subscription, and there is no monthly minute cap.
 
-**Status: planning (research done).** This repository is the planning home. There is no application code yet, and there is no app to install.
+**Status: command-line prototype.** One local file can become a text transcript on your computer. The browser page is not built yet, and there is no installer yet. Windows setup, written for a first install: [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md).
 
 ## Why
 
@@ -48,6 +48,8 @@ Those items stay on the roadmap. They are not part of the first transcript.
 
 Drop in one recording and get back a transcript with Speaker 1 / Speaker 2 that can be renamed, saved as a plain text file, fully offline. Quality is the default speed. Fast is available on the same page. On first launch, the app checks the computer and shows which modes will fit, with a time estimate.
 
+A command-line prototype covers transcription, the Quality / Fast switch, and the plain text file. Speaker labels are written when a Hugging Face token is set. Renaming those labels, the browser page, and the full capability check are still open. See [docs/ROADMAP.md](docs/ROADMAP.md).
+
 **Done when:**
 
 - One recording can be transcribed on the machine with no network call.
@@ -87,22 +89,69 @@ Decisions so far are in [docs/DECISIONS.md](docs/DECISIONS.md). The engine compa
 - **Word file styling.** How styled the v0.2 Word file should be. PDF and HTML stay later.
 - **pyannote license.** Check the model license terms before sharing the app with anyone else. A free Hugging Face account is OK for the owner's own use. Sharing is a separate check.
 
+## Command-line prototype
+
+The browser page is still the plan. This prototype is a command you run on your own computer. Quality is the default. Fast is a switch. Nothing is uploaded.
+
+Windows, and you have not used a terminal before: follow [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md) from step 1. Do not start with the commands below.
+
+If Python 3.12 is already installed:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install torch torchaudio torchcodec --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -e .
+transcriber-pro transcribe path/to/recording.m4a --mode fast
+```
+
+On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode fast` to use Quality, which is the default. A second run can add `--offline` once the models are on the computer. The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
+
+## Libraries
+
+The app's own code is MIT, same as [LICENSE](LICENSE). These are the pieces it installs or downloads. Versions move. The licenses do not, unless a project changes them.
+
+| Piece | License | What it is |
+| --- | --- | --- |
+| faster-whisper | MIT | Speech-to-text |
+| CTranslate2 | MIT | Runs the speech model on the CPU |
+| PyAV (`av`) | BSD-3-Clause | Reads the recording for speech-to-text. The wheel bundles its own ffmpeg libraries. PyAV 19 removed an argument the current faster-whisper release still passes. This app drops that argument so a normal install can open the file |
+| huggingface_hub | Apache-2.0 | Downloads a model once |
+| tokenizers | Apache-2.0 | Whisper tokenizer |
+| onnxruntime | MIT | Voice-activity detection that skips silence |
+| tqdm | MPL-2.0 AND MIT | Download progress |
+| NumPy | BSD-3-Clause (the package also includes 0BSD, MIT, Zlib, and CC0-1.0 pieces) | Number arrays used by the speech engine |
+| pyannote.audio, and the pyannote.core / database / metrics / pipeline libraries it uses | MIT | Speaker recognition |
+| PyTorch (CPU build) | Apache-2.0, BSD-3-Clause, BSD-2-Clause, MIT, ISC, BSL-1.0, Zlib, and Apache-2.0 WITH LLVM-exception, as listed in the wheel | Math library speaker recognition needs. Install the CPU build. This laptop has no NVIDIA card |
+| torchaudio | BSD-2-Clause | Audio helpers used with PyTorch |
+| torchcodec | BSD-3-Clause | Reads audio for speaker recognition. Needs ffmpeg on the computer |
+| pyannoteai-sdk | MIT | Installed because pyannote.audio depends on it. This app does not call it and does not upload audio |
+| Whisper weights `small.en` and `large-v3-turbo` | MIT | Speech models, downloaded on first use |
+| pyannote `speaker-diarization-community-1` | CC-BY-4.0, gated | Speaker model, downloaded on first use after you accept the terms |
+
+Sharing the app with other people is still a separate check, because of the gated speaker model. See [docs/DECISIONS.md](docs/DECISIONS.md#speaker-recognition).
+
 ## What is in this repo
 
 | Path | Purpose |
 | --- | --- |
 | `README.md` | This page: goals, scope, and privacy rules |
+| `transcriber_pro/` | The app. Speech and speaker engines sit behind plug-in slots |
+| `tests/` | Tests that do not download models |
+| `docs/SETUP-WINDOWS.md` | First-time Windows setup, every step |
+| `docs/MANUAL-TEST.md` | Short check after the app is installed |
 | `docs/DECISIONS.md` | Decision log: what was chosen, why, and links back to the research and issues |
 | `docs/research/` | Research notes. `stt-engines.md` compares speech-to-text and speaker-recognition options |
 | `docs/ROADMAP.md` | Milestones v0.1 through v0.5 |
 | `SECURITY.md` | Do not attach recordings or transcripts to issues |
 | `LICENSE` | MIT license |
 | `.gitignore` | Blocks recordings, transcripts, secrets, and local caches |
-| `.github/` | Forms for new issues and pull requests |
+| `.github/` | Forms for new issues and pull requests, and the test workflow |
 
 ## Status
 
-Planning (research done). No application code yet. The next milestone is v0.1, First transcript. Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Milestones: [docs/ROADMAP.md](docs/ROADMAP.md).
+Command-line prototype for v0.1, First transcript. The browser page, speaker renaming, and the full capability check are not built yet. Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Milestones: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 
