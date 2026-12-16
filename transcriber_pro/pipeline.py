@@ -2,7 +2,7 @@
 
 Speech runs first. The speech model is released. Speaker recognition runs
 second, and only when a token is available. If speakers fail, the words are
-still saved. Issue #11's check is called and currently allows every mode.
+still saved. The capability check runs before either model is loaded.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from transcriber_pro.capability import check_mode_fits
+from transcriber_pro.capability import VERDICT_SLOW, VERDICT_WONT_FIT, check_mode_fits
 from transcriber_pro.config import config_token_hint, read_hf_token
 from transcriber_pro.engines.registry import build_speaker_engine, build_speech_engine
 from transcriber_pro.errors import TranscriberError, public_error
@@ -79,11 +79,10 @@ def transcribe_file(
     speech_engine=None,
     speaker_engine=None,
     progress: ProgressReporter | None = None,
+    force: bool = False,
 ) -> RunResult:
     prepare_runtime(offline=offline)
     selected = get_mode(mode)
-    # Issue #11 will estimate time here and may refuse the mode. Not yet.
-    check_mode_fits(selected.name)
     source = Path(audio_path)
     if not source.is_file():
         raise TranscriberError(f"Could not find the file: {source}")
@@ -94,7 +93,12 @@ def transcribe_file(
             "The text file would overwrite the recording. Choose a different --out path."
         )
 
+    assessment = check_mode_fits(selected.name, force=force)
     reporter = progress if progress is not None else ProgressReporter()
+    if assessment.verdict == VERDICT_WONT_FIT:
+        reporter.message(f"Warning: continuing because --force was set. {assessment.reason}")
+    elif assessment.verdict == VERDICT_SLOW:
+        reporter.message(f"Warning: {assessment.reason}")
     token = read_hf_token()
     speakers_on, note = decide_speakers(speakers, token)
     if not speakers_on and speakers is not False:

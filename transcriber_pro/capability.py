@@ -1,9 +1,27 @@
-"""Facts about this computer, and the hook issue #11 will grow into.
+"""Facts about this computer, and a rough verdict for Quality and Fast.
 
-Issue #11 will estimate how long Quality and Fast take on this machine and
-grey out a model that will not fit in free memory. This module only collects
-the facts and formats them. check_mode_fits() is the call site. It allows
-every mode.
+The estimate is a straight scale from one measured run. The named constants
+below are the whole model.
+
+Reference run, on the owner's Windows laptop (8 logical processors, 4 cores,
+32 GB, no NVIDIA graphics card): Fast, including speaker recognition, took
+2:46 for a 5:44 m4a. A 5-minute estimate is that time times (5:00 / 5:44),
+then times (8 / logical processors on this computer). Quality has not been
+timed. It is shown as 3 to 5 times the Fast number, and the report says so.
+
+What each fact does:
+- Logical processors scale the time. That is the thread count the speech
+  engine uses. Unknown count uses the reference 8.
+- Physical cores (or logical processors, if the physical count is missing)
+  mark the mode slow when there are fewer than 4, the hardware floor.
+- Installed RAM and free RAM mark won't fit, slow, or OK. Free memory is
+  the one that stops a job. Speaker recognition runs after the speech model
+  is released, so its memory is not added on top.
+- An NVIDIA graphics card is recorded and then ignored for the numbers.
+  This version always uses the CPU, so NVIDIA_GPU_TIME_FACTOR stays 1.
+
+assess_modes() is the small result a later GUI can read. Grey out a button
+when verdict is "won't fit". This module does not draw anything.
 """
 
 from __future__ import annotations
@@ -13,6 +31,46 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+
+from transcriber_pro.errors import TranscriberError
+from transcriber_pro.settings import Mode, get_mode
+
+_GIB = 1024 ** 3
+
+# The measured clip and the machine it ran on.
+REFERENCE_LOGICAL_CPUS = 8
+REFERENCE_CLIP_SECONDS = 5 * 60 + 44
+REFERENCE_FAST_SECONDS = 2 * 60 + 46
+FIVE_MINUTE_SECONDS = 5 * 60
+# Quality was slower. There is no exact timing, so the report uses this range.
+QUALITY_VS_FAST_LOW = 3
+QUALITY_VS_FAST_HIGH = 5
+# This build never uses the card. 1 means a GPU does not shorten the estimate.
+NVIDIA_GPU_TIME_FACTOR = 1
+
+# Published peaks, rounded up: small.en about 1.3 GB, large-v3-turbo about 2.8 GB.
+# See docs/research/stt-engines.md, memory note in section 5.
+FAST_MIN_FREE_BYTES = int(1.5 * _GIB)
+QUALITY_MIN_FREE_BYTES = 3 * _GIB
+FAST_MIN_TOTAL_BYTES = 2 * _GIB
+QUALITY_MIN_TOTAL_BYTES = 4 * _GIB
+
+# Free memory above the minimum, but tight.
+FAST_SLOW_BELOW_FREE_BYTES = 3 * _GIB
+QUALITY_SLOW_BELOW_FREE_BYTES = 6 * _GIB
+# Installed memory, as the OS reports it. That number sits a little under the
+# sticker: a 16 GB PC often reports about 15.6 GB. The cutoffs sit between the
+# sticker sizes so that gap does not flip the verdict. Under 6 GB is tight for
+# Fast (an 8 GB PC still passes). Under 12 GB is tight for Quality (a 16 GB PC
+# still passes, an 8 GB PC does not).
+FAST_SLOW_BELOW_TOTAL_BYTES = 6 * _GIB
+QUALITY_SLOW_BELOW_TOTAL_BYTES = 12 * _GIB
+# Fewer than the 4-core floor is slow. The 2-core work desktop is this case.
+SLOW_BELOW_CORES = 4
+
+VERDICT_OK = "OK"
+VERDICT_SLOW = "slow"
+VERDICT_WONT_FIT = "won't fit"
 
 
 @dataclass(frozen=True)
@@ -25,14 +83,67 @@ class MachineFacts:
     gpu_names: tuple[str, ...]
 
 
-def check_mode_fits(mode: str, facts: MachineFacts | None = None) -> None:
-    """Hook for issue #11.
+@dataclass(frozen=True)
+class ModeAssessment:
+    """One mode, for the report and for a later GUI.
 
-    A later version will use `facts` (or read them here) to estimate time and
-    refuse a model that will not fit. This prototype does not block a mode.
-    `mode` is accepted so the call site already passes the user's choice.
+    seconds_low and seconds_high are a 5-minute recording, including speaker
+    recognition. Fast uses the same number for both. Quality is the 3-to-5
+    range. reason is empty when the verdict is OK.
     """
-    del mode, facts
+
+    mode: str
+    label: str
+    model: str
+    verdict: str
+    reason: str
+    seconds_low: int
+    seconds_high: int
+
+
+def assess_mode(mode: str, facts: MachineFacts) -> ModeAssessment:
+    """Verdict and 5-minute estimate for one mode. Does not read the machine."""
+    selected = get_mode(mode)
+    verdict, reason = _judge(selected, facts)
+    fast_seconds = _five_minute_fast_seconds(facts)
+    if selected.name == "fast":
+        low = high = fast_seconds
+    else:
+        low = fast_seconds * QUALITY_VS_FAST_LOW
+        high = fast_seconds * QUALITY_VS_FAST_HIGH
+    return ModeAssessment(
+        mode=selected.name,
+        label=selected.label,
+        model=selected.model,
+        verdict=verdict,
+        reason=reason,
+        seconds_low=low,
+        seconds_high=high,
+    )
+
+
+def assess_modes(facts: MachineFacts) -> tuple[ModeAssessment, ModeAssessment]:
+    """Quality first, then Fast.
+
+    A later GUI greys out a button when verdict == "won't fit".
+    "slow" stays available. Nothing here draws a button.
+    """
+    return (assess_mode("quality", facts), assess_mode("fast", facts))
+
+
+def check_mode_fits(
+    mode: str,
+    facts: MachineFacts | None = None,
+    *,
+    force: bool = False,
+) -> ModeAssessment:
+    """Return the verdict. Refuse a mode that will not fit, unless force."""
+    if facts is None:
+        facts = read_machine_facts()
+    assessment = assess_mode(mode, facts)
+    if assessment.verdict == VERDICT_WONT_FIT and not force:
+        raise TranscriberError(f"{assessment.reason} --force runs it anyway.")
+    return assessment
 
 
 def read_machine_facts() -> MachineFacts:
@@ -66,7 +177,7 @@ def read_machine_facts() -> MachineFacts:
 
 
 def format_machine_report(facts: MachineFacts) -> str:
-    """Plain-language report. It does not estimate time or disable a mode."""
+    """Hardware facts, then a verdict and a 5-minute estimate for each mode."""
     cores = _cores_line(facts)
     memory = (
         f"Memory: {_format_bytes(facts.ram_bytes)} installed, "
@@ -84,10 +195,135 @@ def format_machine_report(facts: MachineFacts) -> str:
         "  Speech and speaker recognition in this version always use the CPU.",
         "  Integrated graphics are not used.",
         "",
-        "Time estimates, and greying out a mode that will not fit, are not built yet.",
-        "That is issue #11. Fast and Quality both stay available.",
+        "A 5-minute recording, including speaker recognition:",
     ]
+    for item in assess_modes(facts):
+        lines.append(_mode_line(item))
+    lines.append(
+        "An NVIDIA graphics card does not change these times. This version stays on the CPU."
+    )
     return "\n".join(lines) + "\n"
+
+
+def _five_minute_fast_seconds(facts: MachineFacts) -> int:
+    logical = facts.logical_cpus or 0
+    if logical < 1:
+        logical = REFERENCE_LOGICAL_CPUS
+    scale = REFERENCE_LOGICAL_CPUS / logical
+    if facts.nvidia_gpu:
+        scale *= NVIDIA_GPU_TIME_FACTOR
+    raw = FIVE_MINUTE_SECONDS * (REFERENCE_FAST_SECONDS / REFERENCE_CLIP_SECONDS) * scale
+    return max(1, int(round(raw)))
+
+
+def _limits(mode: str) -> tuple[int, int, int, int]:
+    """Minimum free, minimum installed, slow-below free, slow-below installed."""
+    if mode == "fast":
+        return (
+            FAST_MIN_FREE_BYTES,
+            FAST_MIN_TOTAL_BYTES,
+            FAST_SLOW_BELOW_FREE_BYTES,
+            FAST_SLOW_BELOW_TOTAL_BYTES,
+        )
+    return (
+        QUALITY_MIN_FREE_BYTES,
+        QUALITY_MIN_TOTAL_BYTES,
+        QUALITY_SLOW_BELOW_FREE_BYTES,
+        QUALITY_SLOW_BELOW_TOTAL_BYTES,
+    )
+
+
+def _judge(selected: Mode, facts: MachineFacts) -> tuple[str, str]:
+    min_free, min_total, slow_free, slow_total = _limits(selected.name)
+    label = f"{selected.label} ({selected.model})"
+    total = facts.ram_bytes
+    free = facts.available_ram_bytes
+    if total is not None and total < min_total:
+        reason = (
+            f"{label} will not fit in {_format_bytes(total)} of memory. "
+            f"It needs a computer with about {_format_bytes(min_total)} or more."
+        )
+        return VERDICT_WONT_FIT, reason + _suggestion(selected.name)
+    if free is not None and free < min_free:
+        reason = (
+            f"{label} will not fit. It needs about {_format_bytes(min_free)} free, "
+            f"and this computer has {_format_bytes(free)} free."
+        )
+        return VERDICT_WONT_FIT, reason + _suggestion(selected.name)
+    cores, core_word = _core_count(facts)
+    if cores is not None and cores < SLOW_BELOW_CORES:
+        reason = (
+            f"This computer has {cores} {core_word}, under the "
+            f"{SLOW_BELOW_CORES}-core floor, so {label} will take a while. It will still run."
+        )
+        return VERDICT_SLOW, reason
+    if total is not None and total < slow_total:
+        reason = (
+            f"This computer has {_format_bytes(total)} of memory. "
+            f"{label} will run, but memory will be tight."
+        )
+        return VERDICT_SLOW, reason
+    if free is not None and free < slow_free:
+        reason = (
+            f"Only {_format_bytes(free)} is free. "
+            f"{label} will run, but memory will be tight."
+        )
+        return VERDICT_SLOW, reason
+    return VERDICT_OK, ""
+
+
+def _suggestion(mode: str) -> str:
+    if mode == "quality":
+        return " Try Fast, which uses the smaller model."
+    return " Close other programs and try again."
+
+
+def _core_count(facts: MachineFacts) -> tuple[int | None, str]:
+    if facts.physical_cores and facts.physical_cores > 0:
+        word = "core" if facts.physical_cores == 1 else "cores"
+        return facts.physical_cores, word
+    if facts.logical_cpus and facts.logical_cpus > 0:
+        word = "logical processor" if facts.logical_cpus == 1 else "logical processors"
+        return facts.logical_cpus, word
+    return None, "cores"
+
+
+def _mode_line(item: ModeAssessment) -> str:
+    if item.seconds_low == item.seconds_high:
+        span = _rough_duration(item.seconds_low)
+    else:
+        span = f"{_rough_duration(item.seconds_low)} to {_rough_duration(item.seconds_high)}"
+    if item.mode == "quality":
+        note = (
+            f"estimate: not timed, about {QUALITY_VS_FAST_LOW} to "
+            f"{QUALITY_VS_FAST_HIGH} times Fast"
+        )
+    else:
+        note = (
+            f"scaled from {_mm_ss(REFERENCE_FAST_SECONDS)} for a "
+            f"{_mm_ss(REFERENCE_CLIP_SECONDS)} recording, "
+            "then adjusted for processor count"
+        )
+    line = f"  {item.label} ({item.model}): {item.verdict}. About {span} ({note})."
+    if item.reason:
+        line = f"{line} {item.reason}"
+    return line
+
+
+def _rough_duration(seconds: int) -> str:
+    total = max(0, int(seconds))
+    minutes, secs = divmod(total, 60)
+    parts: list[str] = []
+    if minutes:
+        parts.append("1 minute" if minutes == 1 else f"{minutes} minutes")
+    if secs or not parts:
+        parts.append("1 second" if secs == 1 else f"{secs} seconds")
+    return " ".join(parts)
+
+
+def _mm_ss(seconds: int) -> str:
+    minutes, secs = divmod(int(seconds), 60)
+    return f"{minutes}:{secs:02d}"
 
 
 def parse_proc_meminfo(text: str) -> tuple[int | None, int | None]:

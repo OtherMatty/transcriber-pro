@@ -79,11 +79,16 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Do not use the network. Models must already be on this computer.",
     )
+    transcribe.add_argument(
+        "--force",
+        action="store_true",
+        help="Run even if the capability check says this mode will not fit.",
+    )
 
     commands.add_parser(
         "capability",
         parents=[common],
-        help="Show CPU and memory facts. Time estimates are not built yet (issue #11).",
+        help="Show what this computer can run, with a rough time for a 5-minute recording.",
     )
     return parser
 
@@ -108,6 +113,7 @@ def main(argv: list[str] | None = None) -> int:
                 language=args.language,
                 speakers=choice,
                 offline=args.offline,
+                force=args.force,
             )
             return 0
     except TranscriberError as exc:

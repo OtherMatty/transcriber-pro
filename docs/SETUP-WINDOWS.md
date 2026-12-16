@@ -177,7 +177,7 @@ transcriber-pro --help
 transcriber-pro capability
 ```
 
-Help lists `transcribe` and `capability`. The capability command prints how many processors and how much memory this PC has. It does not estimate time, and it does not turn a mode off. That part is a later piece of work (issue #11). Both Fast and Quality stay available.
+Help lists `transcribe` and `capability`. The capability command prints processors, memory, and whether an NVIDIA graphics card is present. Then it prints Quality and Fast, each with a verdict (OK, slow, or won't fit) and a rough time for a 5-minute recording. If you transcribe with a mode that will not fit, the command stops and suggests Fast. Add `--force` to run it anyway. A slow verdict prints a warning and continues.
 
 If `transcriber-pro` is not recognized, `(.venv)` is missing from the prompt. Run the Activate line from step 8 again. You can also run:
 

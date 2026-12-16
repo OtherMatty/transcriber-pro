@@ -2,7 +2,17 @@
 
 Newest entries are at the top. Each entry records the date, what was decided, why, and where to read more.
 
-The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. They have not been timed on the owner's machines yet.
+The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. One Fast run has since been timed on the owner's laptop. See [Capability verdicts on the command line](#capability-verdicts).
+
+<a id="capability-verdicts"></a>
+
+## 2026-12-14 — Capability verdicts on the command line
+
+**Decision:** `transcriber-pro capability` prints a verdict for Quality and for Fast: OK, slow, or won't fit, plus a rough time for a 5-minute recording. `transcribe` checks that verdict before it loads a model. A mode that will not fit stops, with a plain reason and a suggestion to try Fast. `--force` overrides the stop. A slow verdict prints one warning and continues. Greying out buttons waits for the GUI, which will use these same verdicts. Approved by Matty.
+
+**Why:** v0.1 does not have a page yet. A guard on the command is the check that can exist now. The time is a straight scale from one measured Fast run: 2:46 for a 5:44 recording on the 8-logical, 4-core, 32 GB laptop, no NVIDIA graphics card, including speaker recognition. Quality was not timed. It is shown as roughly 3 to 5 times Fast, and the report says that is an estimate. An NVIDIA card does not change the time, because this version stays on the CPU.
+
+**More:** [Issue #11](https://github.com/OtherMatty/transcriber-pro/issues/11). The constants are in `transcriber_pro/capability.py`.
 
 <a id="windows-retest"></a>
 
