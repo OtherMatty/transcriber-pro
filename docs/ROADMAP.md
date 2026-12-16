@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: a command-line prototype can transcribe one file, and it can say whether Quality and Fast will run on this computer. The browser page and renaming speakers are not built yet. Check an item off when it is done.
+Status: a command-line prototype can transcribe one file, rename Speaker 1 and Speaker 2 in the saved text file, and say whether Quality and Fast will run on this computer. The browser page is not built yet. Check an item off when it is done.
 
 Versions ship in order. v0.2 waits until v0.1 is done, and the same for the later versions.
 
@@ -20,7 +20,7 @@ Drop in one recording. Get a transcript with Speaker 1 / Speaker 2 that can be r
 - [x] Pick a speaker-recognition package. Chosen: pyannote (community-1). See the [decision log](DECISIONS.md#speaker-recognition).
 - [ ] Check the pyannote model license before anyone else uses the app
 - [x] Transcribe one recording to text with no network call (command-line prototype, [issue #5](https://github.com/OtherMatty/transcriber-pro/issues/5))
-- [ ] Label speakers as Speaker 1, Speaker 2, and so on, and let the user rename them. The command writes Speaker 1, Speaker 2 when a token is set. Renaming is not built yet.
+- [x] Label speakers as Speaker 1, Speaker 2, and so on, and let the user rename them. The command writes Speaker 1, Speaker 2 when a token is set. `transcriber-pro rename` changes those labels in the saved text file. See [issue #6](https://github.com/OtherMatty/transcriber-pro/issues/6).
 - [x] Offer Quality (default) and Fast as a setting, with no rebuild to switch
 - [x] On the command line, detect CPU cores, RAM, free memory, and whether there is an NVIDIA graphics card. Show Quality and Fast with a verdict and a rough time for a 5-minute recording. Stop a mode that will not fit unless `--force` is set. The GUI will grey out from the same verdicts. See [issue #11](https://github.com/OtherMatty/transcriber-pro/issues/11).
 - [x] Save the transcript as a plain text file in a folder the user picks (`--out`, or next to the recording). See [issue #12](https://github.com/OtherMatty/transcriber-pro/issues/12).
@@ -75,7 +75,7 @@ PDF and HTML, and a polish pass on the Word file. The v0.2 Word file only has to
 The command line is the prototype. These wait until that backend is dialed in.
 
 - [ ] A lightweight GUI, built after the backend is dialed in. Whimsical, and still professional. The look is a retro old operating system, or a game console. It stays on this computer.
-- [ ] Let the user name speakers in the app. On the first Windows laptop test, Speaker 1 and Speaker 2 were renamed with a manual find-and-replace in the text file. The app still writes Speaker 1 and Speaker 2. Each label keeps the engine id, so a later rename can change the words and leave the voice attached.
+- [ ] Let the user name speakers on the page. `transcriber-pro rename` already changes Speaker 1 and Speaker 2 in a saved text file. On the first Windows laptop test those labels were renamed with a manual find-and-replace.
 - [ ] At a speaker change, the first word of the new speaker's sentence sometimes stays on the previous speaker's line. Two shapes from the retest: "I" left behind, then "think I have...", and "And" left behind, then "she was...". Likely a small tweak to how a word is matched to the speaker turn at the boundary.
 
 ## Later

@@ -364,7 +364,13 @@ The window should say it is starting speaker recognition. The text file should c
 [00:00:01] Speaker 1: Hello.
 ```
 
-Speaker 1 is whoever speaks first. Speaker 2 is the next new voice. Renaming those labels in the app is a later piece of work. The labels are stored so a rename can change the words without losing which voice is which.
+Speaker 1 is whoever speaks first. Speaker 2 is the next new voice. Read the text file so you know which voice is which, then rename the labels:
+
+```powershell
+transcriber-pro rename "C:\Users\YOURNAME\Desktop\test.txt" --name "Speaker 1=Alex" --name "Speaker 2=Jordan"
+```
+
+That updates `test.txt`. Each Speaker 1 line, and the Speakers line at the top, uses Alex. Words someone said are left as they are. A one-person clip has no Speaker 2, so leave that `--name` off. To write a second file instead of updating this one, add `--out` and a file path, or a folder that already exists. **Unverified on Windows.**
 
 If you want words only, even with a token saved:
 

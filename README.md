@@ -48,7 +48,7 @@ Those items stay on the roadmap. They are not part of the first transcript.
 
 Drop in one recording and get back a transcript with Speaker 1 / Speaker 2 that can be renamed, saved as a plain text file, fully offline. Quality is the default speed. Fast is `--mode fast`.
 
-A command-line prototype covers transcription, the Quality / Fast switch, the plain text file, and a capability check. Speaker labels are written when a Hugging Face token is set. Renaming those labels and the browser page are still open. See [docs/ROADMAP.md](docs/ROADMAP.md).
+A command-line prototype covers transcription, the Quality / Fast switch, the plain text file, speaker renaming, and a capability check. Speaker labels are written when a Hugging Face token is set. `transcriber-pro rename` changes those labels in the saved text file. The browser page is still open. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 **Done when:**
 
@@ -105,9 +105,10 @@ python -m pip install torch torchaudio torchcodec --index-url https://download.p
 python -m pip install -e .
 transcriber-pro capability
 transcriber-pro transcribe path/to/recording.m4a --mode fast
+transcriber-pro rename path/to/recording.txt --name "Speaker 1=Alex" --name "Speaker 2=Jordan"
 ```
 
-On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode fast` to use Quality, which is the default. `capability` prints OK, slow, or won't fit for Quality and Fast, with a rough time for a 5-minute recording. If the chosen mode will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
+On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode fast` to use Quality, which is the default. `capability` prints OK, slow, or won't fit for Quality and Fast, with a rough time for a 5-minute recording. If the chosen mode will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. After the text file exists, read it so you know which voice is Speaker 1, then run `rename`. Repeat `--name` for each speaker. The command updates that file. Add `--out` and a file path, or an existing folder, to write a copy instead. The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
 
 ## Libraries
 
@@ -152,7 +153,7 @@ Sharing the app with other people is still a separate check, because of the gate
 
 ## Status
 
-Command-line prototype for v0.1, First transcript. The browser page and speaker renaming are not built yet. Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Milestones: [docs/ROADMAP.md](docs/ROADMAP.md).
+Command-line prototype for v0.1, First transcript. Speaker labels in a saved text file can be renamed with `transcriber-pro rename`. The browser page is not built yet. Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Milestones: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 

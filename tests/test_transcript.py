@@ -16,7 +16,11 @@ from transcriber_pro.transcript import (
     SpeakerTurn,
     assign_speakers,
     group_words_into_lines,
+    parse_rename_spec,
+    rename_mapping,
     rename_speaker,
+    rename_transcript_file,
+    rename_transcript_text,
     render_transcript,
     resolve_output_path,
     speaker_labels,
@@ -204,3 +208,146 @@ def test_equal_overlap_keeps_the_earlier_turn():
     ]
     assign_speakers(lines, turns)
     assert lines[0].speaker_engine_id == "FIRST"
+
+
+def _named(labels_and_lines: list[tuple[str, str, str]]) -> str:
+    """labels_and_lines is (engine id, label, spoken text)."""
+    lines = []
+    speakers = []
+    for index, (engine_id, label, spoken) in enumerate(labels_and_lines):
+        lines.append(
+            TranscriptLine(
+                start=float(index),
+                end=float(index) + 0.5,
+                text=spoken,
+                speaker_engine_id=engine_id,
+            )
+        )
+        speakers.append(Speaker(engine_id, label))
+    return render_transcript(
+        Transcript(
+            source_name="meeting.m4a",
+            mode_label="Quality",
+            model="large-v3-turbo",
+            language="en",
+            duration_seconds=6.0,
+            lines=lines,
+            speakers=speakers,
+        )
+    )
+
+
+def test_rename_rewrites_labels_and_leaves_spoken_words():
+    text = _named(
+        [
+            ("SPEAKER_01", "Speaker 1", "Hello there."),
+            ("SPEAKER_00", "Speaker 2", "I heard Speaker 1."),
+        ]
+    )
+    renamed = rename_transcript_text(
+        text,
+        rename_mapping(["Speaker 1=Alex Rivera", "Speaker 2=Jordan"]),
+    )
+    assert "Speakers: Alex Rivera, Jordan" in renamed
+    assert "[00:00:00] Alex Rivera: Hello there." in renamed
+    assert "[00:00:01] Jordan: I heard Speaker 1." in renamed
+    assert "Speaker 2" not in renamed
+    assert "Source: meeting.m4a" in renamed
+    assert "Quality (large-v3-turbo)" in renamed
+    # A second rename still parses, so the saved names can be changed again.
+    again = rename_transcript_text(renamed, {"Alex Rivera": "Pat"})
+    assert "[00:00:00] Pat: Hello there." in again
+    assert "Speakers: Pat, Jordan" in again
+
+
+def test_rename_does_not_change_speaker_10_when_speaker_1_changes():
+    text = _named(
+        [
+            ("A", "Speaker 1", "First."),
+            ("B", "Speaker 10", "Tenth."),
+        ]
+    )
+    renamed = rename_transcript_text(text, {"Speaker 1": "Alex"})
+    assert "[00:00:00] Alex: First." in renamed
+    assert "[00:00:01] Speaker 10: Tenth." in renamed
+    assert "Speakers: Alex, Speaker 10" in renamed
+
+
+def test_rename_can_swap_two_labels_in_one_pass():
+    text = _named(
+        [
+            ("A", "Speaker 1", "Hello."),
+            ("B", "Speaker 2", "Yep."),
+        ]
+    )
+    renamed = rename_transcript_text(
+        text,
+        {"Speaker 1": "Speaker 2", "Speaker 2": "Speaker 1"},
+    )
+    assert "Speakers: Speaker 2, Speaker 1" in renamed
+    assert "[00:00:00] Speaker 2: Hello." in renamed
+    assert "[00:00:01] Speaker 1: Yep." in renamed
+
+
+def test_rename_rejects_a_missing_label_a_clash_and_a_bad_name():
+    text = _named([("A", "Speaker 1", "Hello.")])
+    with pytest.raises(TranscriberError, match="No speaker labeled Speaker 2"):
+        rename_transcript_text(text, {"Speaker 2": "Alex"})
+    two = _named(
+        [
+            ("A", "Speaker 1", "Hello."),
+            ("B", "Speaker 2", "Yep."),
+        ]
+    )
+    with pytest.raises(TranscriberError, match="two speakers"):
+        rename_transcript_text(two, {"Speaker 1": "Alex", "Speaker 2": "Alex"})
+    with pytest.raises(TranscriberError, match="comma or a colon"):
+        parse_rename_spec("Speaker 1=Alex, Rivera")
+    with pytest.raises(TranscriberError, match="comma or a colon"):
+        parse_rename_spec("Speaker 1=Alex: Rivera")
+    with pytest.raises(TranscriberError, match="empty"):
+        parse_rename_spec("Speaker 1=   ")
+    with pytest.raises(TranscriberError, match="equals"):
+        parse_rename_spec("Speaker 1 Alex")
+    with pytest.raises(TranscriberError, match="two names"):
+        rename_mapping(["Speaker 1=Alex", "Speaker 1=Jordan"])
+    plain = render_transcript(
+        Transcript(
+            source_name="silence.wav",
+            mode_label="Fast",
+            model="small.en",
+            language="en",
+            duration_seconds=1.0,
+            lines=[TranscriptLine(0.0, 1.0, "Hello.")],
+            speakers=[],
+        )
+    )
+    with pytest.raises(TranscriberError, match="no speaker labels"):
+        rename_transcript_text(plain, {"Speaker 1": "Alex"})
+
+
+def test_rename_file_updates_in_place_and_can_write_a_copy(tmp_path):
+    text = _named(
+        [
+            ("A", "Speaker 1", "Hello."),
+            ("B", "Speaker 2", "Yep."),
+        ]
+    ).replace("\n", "\r\n")
+    source = tmp_path / "meeting.txt"
+    source.write_bytes(text.encode("utf-8"))
+    saved = rename_transcript_file(source, {"Speaker 1": "Alex"})
+    assert saved == source
+    written = source.read_text(encoding="utf-8")
+    assert "\r" not in written
+    assert "[00:00:00] Alex: Hello." in written
+    assert "[00:00:01] Speaker 2: Yep." in written
+    assert not source.with_suffix(".txt.partial").exists()
+    folder = tmp_path / "copies"
+    folder.mkdir()
+    copy = rename_transcript_file(source, {"Speaker 2": "Jordan"}, folder)
+    assert copy == folder / "meeting.txt"
+    assert "Alex: Hello." in copy.read_text(encoding="utf-8")
+    assert "Jordan: Yep." in copy.read_text(encoding="utf-8")
+    assert "Speaker 2: Yep." in source.read_text(encoding="utf-8")
+    with pytest.raises(TranscriberError, match="Could not find the file"):
+        rename_transcript_file(tmp_path / "missing.txt", {"Speaker 1": "Alex"})
