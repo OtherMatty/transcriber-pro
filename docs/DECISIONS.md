@@ -8,11 +8,11 @@ The comparison that fed the engine choices is in [docs/research/stt-engines.md](
 
 ## 2026-12-16 — A future package ships with the Fast model
 
-**Decision:** A future packaged app ships with the small Fast model (`small.en`) included. Quality (`large-v3-turbo`), and any other model that is not in the package, downloads the first time the user needs it. That includes the speaker model when it is not bundled. Matty is fine with that first download. The app stays a Python package for now.
+**Decision:** A future packaged app ships with the small Fast model (`small.en`) included. Quality (`large-v3-turbo`), and any other model that is not in the package, downloads the first time the user needs it. That includes the speaker model when it is not bundled. Matty is fine with that first download. In that packaged app, the default mode is the highest-quality model that is installed. A fresh install ships only Fast, so it starts on Fast. Once a higher-quality model is downloaded, that becomes the default. If more than one model is installed, the user can change the default. The app stays a Python package for now, and the command line still defaults to Quality.
 
-**Why:** Fast is about 484 MB. Quality is about 1.6 GB, so the package stays smaller with Fast inside and Quality fetched later. Quality is the default mode today. A fresh install would either start on Fast, or download Quality the first time that mode is used.
+**Why:** Fast is about 484 MB. Quality is about 1.6 GB, so the package stays smaller with Fast inside and Quality fetched later. The best model already on the computer is the one that starts selected, so a fresh install can run without waiting for a download. After Quality is on the machine, it is the default again.
 
-**More:** The measured sizes are in [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md). The current install is in [Python 3.12.10 and how the app is installed](#python-packaging).
+**More:** The measured sizes are in [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md). Today's command-line default is in [Quality is the default](#default-mode). The current install is in [Python 3.12.10 and how the app is installed](#python-packaging).
 
 <a id="rename-speakers"></a>
 
