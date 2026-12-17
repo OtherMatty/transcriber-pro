@@ -108,7 +108,68 @@ transcriber-pro transcribe path/to/recording.m4a --mode fast
 transcriber-pro rename path/to/recording.txt --name "Speaker 1=Alex" --name "Speaker 2=Jordan"
 ```
 
-On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode fast` to use Quality, which is the default. `capability` prints OK, slow, or won't fit for Quality and Fast, with a rough time for a 5-minute recording. If the chosen mode will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. After the text file exists, read it so you know which voice is Speaker 1, then run `rename`. Repeat `--name` for each speaker. The command updates that file. Add `--out` and a file path, or an existing folder, to write a copy instead. The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
+On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode fast` to use Quality, which is the default. `capability` prints OK, slow, or won't fit for Quality and Fast, with a rough time for a 5-minute recording. If the chosen mode will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. After the text file exists, read it so you know which voice is Speaker 1, then run `rename`. Repeat `--name` for each speaker. The command updates that file. Add `--out` and a file path, or an existing folder, to write a copy instead. Words and names the transcriber usually gets wrong are kept in a list on this computer. The commands are under [Known terms](#known-terms). The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
+
+## Known terms
+
+The app often mishears a name or a short form. You can keep a list of the ones you care about. The list is a text file in your Windows user folder, not in the project folder. Each person who logs in to the PC has their own file. Updating or reinstalling Transcriber Pro does not change it, and the app does not ship a copy that could overwrite yours.
+
+On Windows the file is:
+
+```text
+C:\Users\YOURNAME\AppData\Roaming\TranscriberPro\terms.txt
+```
+
+That is `%APPDATA%\TranscriberPro\terms.txt`. Open PowerShell in the project folder. If this window is new, turn on the virtual environment first. Paste one line, press Enter, and wait for the answer before the next line.
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+transcriber-pro terms path
+transcriber-pro terms list
+transcriber-pro terms add ACMEX
+transcriber-pro terms add QRSTG
+transcriber-pro terms add Max ACMEX
+transcriber-pro terms add "cue are ess tee gee" QRSTG
+transcriber-pro terms list
+notepad "$env:APPDATA\TranscriberPro\terms.txt"
+```
+
+`terms path` prints the file and creates it the first time. It does not change a file that is already there. `terms add` with one word tells the speech engine to listen for that word. `terms add` with two words fixes a mishearing: the wrong spelling, then the right one. Put a phrase in quotes. `terms remove` takes the word you added, or the wrong spelling. A phrase does not need quotes on `remove`, but quotes are fine:
+
+```powershell
+transcriber-pro terms remove Max
+transcriber-pro terms remove "cue are ess tee gee"
+transcriber-pro terms remove ACMEX
+```
+
+The next transcription uses the list on its own. You do not pass the file each time.
+
+```powershell
+transcriber-pro transcribe C:\Users\YOURNAME\Desktop\recording.m4a
+```
+
+A line the engine still gets wrong is replaced in the text file, and a note at the bottom says what changed. The change is the whole word only. Max becomes ACMEX. Maximum and climax stay as they are. Do not add an ordinary word unless you want that word changed everywhere it stands on its own.
+
+You can edit the file in Notepad. Save it as UTF-8. Blank lines are fine. A line that starts with `#` is a note. Leave the `format: 1` line as it is.
+
+```text
+# Words to listen for
+format: 1
+
+ACMEX
+QRSTG
+Max -> ACMEX
+cue are ess tee gee -> QRSTG
+```
+
+A trial can use a different file, so your real list is left alone:
+
+```powershell
+transcriber-pro terms add ACMEX --terms-file C:\Users\YOURNAME\Desktop\trial-terms.txt
+transcriber-pro transcribe C:\Users\YOURNAME\Desktop\recording.m4a --terms-file C:\Users\YOURNAME\Desktop\trial-terms.txt
+```
+
+The same switch is the environment variable `TRANSCRIBER_PRO_TERMS`. On Linux and macOS the file is `~/.config/transcriber-pro/terms.txt`, or under `$XDG_CONFIG_HOME` when that is set.
 
 ## Libraries
 
@@ -153,7 +214,7 @@ Sharing the app with other people is still a separate check, because of the gate
 
 ## Status
 
-Command-line prototype for v0.1, First transcript. Speaker labels in a saved text file can be renamed with `transcriber-pro rename`. The browser page is not built yet. Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Milestones: [docs/ROADMAP.md](docs/ROADMAP.md).
+Command-line prototype for v0.1, First transcript. Speaker labels in a saved text file can be renamed with `transcriber-pro rename`. Words and names the transcriber gets wrong can be saved with `transcriber-pro terms`. The browser page is not built yet. Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Milestones: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 

@@ -4,6 +4,22 @@ Newest entries are at the top. Each entry records the date, what was decided, wh
 
 The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. One Fast run has since been timed on the owner's laptop. See [Capability verdicts on the command line](#capability-verdicts).
 
+<a id="known-terms"></a>
+
+## 2026-12-16 — Known terms stay in the user folder
+
+**Decision:** A known-terms list is a plain text file, one per Windows user, at `%APPDATA%\TranscriberPro\terms.txt`. That is the same roaming user folder as `config.txt`, under the user's profile, not the install folder and not this repo. On Linux and macOS it is `$XDG_CONFIG_HOME/transcriber-pro/terms.txt`, or `~/.config/transcriber-pro/terms.txt`. `TRANSCRIBER_PRO_TERMS` or `--terms-file` points at a different file. Tests use that, so they never touch the real user folder. A later packaged app still uses this AppData path. The terms file is not part of the package and is not placed next to the program.
+
+The app creates the file only when it is missing (`terms path` and `terms add`). It does not ship a terms file, and it never replaces an existing file with a starter. Reinstalling or updating the code does not overwrite or delete the list. The layout version is the line `format: 1`. A higher number is refused and the file is left untouched, so a later version can migrate it instead of breaking it. Blank lines and lines that start with `#` are ignored. A word on its own is one to listen for. A line `wrong -> right` is a correction. The commands are `transcriber-pro terms path`, `terms list`, `terms add ACMEX`, `terms add Max ACMEX`, and `terms remove Max`. The arrow stays in the file. In PowerShell, `>` would redirect output, so the command takes two words instead of an arrow.
+
+Listening uses faster-whisper's `hotwords` argument, not `initial_prompt`. This app already turns off carrying the previous sentence forward, and in that mode faster-whisper puts hotwords on every window. `initial_prompt` reaches only the first window, and passing both stacks them, so only hotwords are sent. The hint is the spelling we want: the plain words, and the right-hand side of each correction. Mishearings are not hints. The hint stops at the first 40 words or 200 characters, whichever comes first, and it never slices a word. faster-whisper would otherwise cut the list at about 223 tokens, in the middle of a word. A long hint list can also make the model write a term that was not said. Every correction still runs after the lines are built. The match is a whole word or a whole phrase, case does not matter when finding it, and the replacement is the spelling in the file. Longer phrases are tried first. One pass, so a replacement is not corrected again. The header, the recording's file name, and the speaker labels are not part of the pass. The transcript uses the right spelling, and a short "Known terms" note at the bottom lists each change. That note is the stand-in for a later on-screen suggestion.
+
+The list is a local text file and a text replace. Nothing about it uses the network.
+
+**Why:** Names and short forms are the words the model gets wrong, and the list is personal. It has to survive an update, stay off this public repo, and be editable in Notepad. A correction that is not a whole word would change ordinary words such as Maximum or climax. The note at the bottom means a change is not silent while there is no page yet.
+
+**More:** [Issue #17](https://github.com/OtherMatty/transcriber-pro/issues/17). The commands and the file layout are in [README.md](../README.md#known-terms). A packaged app's model choice is a separate decision, [A future package ships with the Fast model](#packaged-fast-model).
+
 <a id="packaged-fast-model"></a>
 
 ## 2026-12-16 — A future package ships with the Fast model

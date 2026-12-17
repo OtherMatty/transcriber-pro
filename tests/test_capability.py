@@ -50,7 +50,7 @@ class _Speech:
     def __init__(self) -> None:
         self.calls = 0
 
-    def transcribe(self, audio_path, *, language, on_progress=None):
+    def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None):
         self.calls += 1
         return SpeechResult(
             segments=[SpeechSegment(0.0, 1.0, "Hello.")],

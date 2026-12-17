@@ -1,4 +1,4 @@
-"""Keep tests off the real token, the real model folder, and the network."""
+"""Keep tests off the real token, the real model folder, the real terms list, and the network."""
 
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ def isolated_env(monkeypatch, tmp_path):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("TRANSCRIBER_PRO_CACHE", str(tmp_path / "models"))
     monkeypatch.setenv("TRANSCRIBER_PRO_CONFIG", str(tmp_path / "config.txt"))
+    monkeypatch.setenv("TRANSCRIBER_PRO_TERMS", str(tmp_path / "terms.txt"))
     # A token left in the environment must not leak into a test.
     assert "HF_TOKEN" not in os.environ
     yield

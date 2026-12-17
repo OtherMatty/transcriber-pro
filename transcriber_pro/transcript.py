@@ -48,6 +48,8 @@ class Transcript:
     duration_seconds: float | None
     lines: list[TranscriptLine] = field(default_factory=list)
     speakers: list[Speaker] = field(default_factory=list)
+    # (misheard spelling, wanted spelling, how many times). Spoken text only.
+    term_changes: list[tuple[str, str, int]] = field(default_factory=list)
 
     def label_for(self, engine_id: str | None) -> str | None:
         if not engine_id:
@@ -310,7 +312,10 @@ def rename_transcript_file(
 
 
 def render_transcript(transcript: Transcript) -> str:
-    """Plain text. One spoken segment per line."""
+    """Plain text. One spoken segment per line.
+
+    term_changes, when set, are listed at the bottom so a correction is visible.
+    """
     header = [
         "Transcriber Pro",
         f"Source: {transcript.source_name}",
@@ -338,6 +343,14 @@ def render_transcript(transcript: Transcript) -> str:
             body.append(f"[{stamp}] {text}")
     if not body:
         body.append("No speech was found in this file.")
+    if transcript.term_changes:
+        body.append("")
+        body.append("Known terms")
+        for heard, written, count in transcript.term_changes:
+            if count == 1:
+                body.append(f'Changed "{heard}" to "{written}".')
+            else:
+                body.append(f'Changed "{heard}" to "{written}" ({count} times).')
     return "\n".join(header + body) + "\n"
 
 

@@ -17,6 +17,12 @@ from transcriber_pro.engines.registry import build_speaker_engine, build_speech_
 from transcriber_pro.errors import TranscriberError, public_error
 from transcriber_pro.progress import ProgressReporter, format_clock
 from transcriber_pro.runtime import prepare_runtime
+from transcriber_pro.terms import (
+    apply_corrections,
+    describe_for_run,
+    load_terms_if_present,
+    resolve_terms_path,
+)
 from transcriber_pro.settings import (
     AUDIO_SUFFIXES,
     DEFAULT_MODE,
@@ -80,6 +86,7 @@ def transcribe_file(
     speaker_engine=None,
     progress: ProgressReporter | None = None,
     force: bool = False,
+    terms_file: Path | str | None = None,
 ) -> RunResult:
     prepare_runtime(offline=offline)
     selected = get_mode(mode)
@@ -93,6 +100,7 @@ def transcribe_file(
             "The text file would overwrite the recording. Choose a different --out path."
         )
 
+    known = load_terms_if_present(resolve_terms_path(terms_file))
     assessment = check_mode_fits(selected.name, force=force)
     reporter = progress if progress is not None else ProgressReporter()
     if assessment.verdict == VERDICT_WONT_FIT:
@@ -119,6 +127,9 @@ def transcribe_file(
         )
     if note and not speakers_on:
         reporter.message(note)
+    terms_note = describe_for_run(known)
+    if terms_note:
+        reporter.message(terms_note)
 
     started = time.perf_counter()
     engine = speech_engine or build_speech_engine(
@@ -127,7 +138,12 @@ def transcribe_file(
         offline=offline,
     )
     try:
-        speech = engine.transcribe(source, language=language_code, on_progress=reporter)
+        speech = engine.transcribe(
+            source,
+            language=language_code,
+            on_progress=reporter,
+            hotwords=known.hotwords_prompt(),
+        )
     finally:
         engine.close()
 
@@ -154,6 +170,7 @@ def transcribe_file(
             speakers_used = False
 
     lines, speaker_rows = _lines_for_transcript(speech.segments, turns)
+    term_changes = apply_corrections(lines, known.corrections)
     transcript = Transcript(
         source_name=source.name,
         mode_label=selected.label,
@@ -162,6 +179,7 @@ def transcribe_file(
         duration_seconds=speech.duration_seconds,
         lines=lines,
         speakers=speaker_rows,
+        term_changes=term_changes,
     )
     if speakers_used and speaker_rows:
         note = "Speaker labels are on."

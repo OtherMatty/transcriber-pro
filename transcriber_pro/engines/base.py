@@ -66,6 +66,7 @@ class SpeechToTextEngine(Protocol):
         *,
         language: str,
         on_progress: ProgressReporter | None = None,
+        hotwords: str | None = None,
     ) -> SpeechResult: ...
 
     def close(self) -> None: ...
