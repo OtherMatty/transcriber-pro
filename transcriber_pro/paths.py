@@ -2,14 +2,20 @@
 
 Windows:
   settings  %APPDATA%\\TranscriberPro\\config.txt
+  terms     %APPDATA%\\TranscriberPro\\terms.txt
   models    %LOCALAPPDATA%\\TranscriberPro\\models
 
 Linux and macOS:
   settings  ~/.config/transcriber-pro/config.txt
+  terms     ~/.config/transcriber-pro/terms.txt
   models    ~/.cache/transcriber-pro/models
 
 TRANSCRIBER_PRO_CONFIG overrides the settings file path.
+TRANSCRIBER_PRO_TERMS overrides the known-terms file path.
 TRANSCRIBER_PRO_CACHE overrides the model folder.
+
+A packaged app (bundled Python) still sees the Windows user's %APPDATA%.
+The terms file stays in that folder, not next to the program.
 """
 
 from __future__ import annotations
@@ -39,6 +45,14 @@ def config_path(system: str | None = None, home: Path | None = None) -> Path:
     if override:
         return Path(override)
     return config_dir(system, home) / "config.txt"
+
+
+def terms_path(system: str | None = None, home: Path | None = None) -> Path:
+    """The known-terms file for this user. Not the install folder."""
+    override = os.environ.get("TRANSCRIBER_PRO_TERMS")
+    if override:
+        return Path(override)
+    return config_dir(system, home) / "terms.txt"
 
 
 def model_cache_dir(system: str | None = None, home: Path | None = None) -> Path:

@@ -16,6 +16,14 @@ from transcriber_pro.capability import format_machine_report, read_machine_facts
 from transcriber_pro.errors import TranscriberError, public_error
 from transcriber_pro.pipeline import transcribe_file
 from transcriber_pro.settings import DEFAULT_MODE, MODES
+from transcriber_pro.terms import (
+    add_correction,
+    add_plain,
+    ensure_terms_file,
+    format_terms_list,
+    remove_term,
+    resolve_terms_path,
+)
 from transcriber_pro.transcript import rename_mapping, rename_transcript_file
 
 
@@ -86,6 +94,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Run even if the capability check says this mode will not fit.",
     )
+    _terms_file_argument(transcribe)
 
     rename = commands.add_parser(
         "rename",
@@ -116,7 +125,71 @@ def build_parser() -> argparse.ArgumentParser:
         parents=[common],
         help="Show what this computer can run, with a rough time for a 5-minute recording.",
     )
+
+    terms = commands.add_parser(
+        "terms",
+        parents=[common],
+        help="Keep words and names the transcriber usually gets wrong.",
+        description=(
+            "The list is a text file in your user folder. You can edit it in Notepad. "
+            "Updating the app does not change that file."
+        ),
+    )
+    term_commands = terms.add_subparsers(dest="terms_command", required=True)
+
+    path_command = term_commands.add_parser(
+        "path",
+        parents=[common],
+        help="Show the terms file path. Creates the file if it is missing.",
+    )
+    _terms_file_argument(path_command)
+
+    list_command = term_commands.add_parser(
+        "list",
+        parents=[common],
+        help="Show the words to listen for and the corrections.",
+    )
+    _terms_file_argument(list_command)
+
+    add = term_commands.add_parser(
+        "add",
+        parents=[common],
+        help="Add a word to listen for, or a wrong spelling and the right one.",
+    )
+    add.add_argument(
+        "words",
+        nargs="+",
+        metavar="WORD",
+        help=(
+            "One word listens for that word. Two words fix a mishearing: "
+            "the wrong spelling, then the right one. Put a phrase in quotes."
+        ),
+    )
+    _terms_file_argument(add)
+
+    remove = term_commands.add_parser(
+        "remove",
+        parents=[common],
+        help="Remove a word you added, or a misheard spelling.",
+    )
+    remove.add_argument(
+        "words",
+        nargs="+",
+        metavar="WORD",
+        help="The word you added, or the misheard spelling. A phrase can be several words.",
+    )
+    _terms_file_argument(remove)
     return parser
+
+
+def _terms_file_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--terms-file",
+        help=(
+            "Use this terms file instead of the one in your user folder. "
+            "A trial can set this so the real list is left alone."
+        ),
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -140,7 +213,11 @@ def main(argv: list[str] | None = None) -> int:
                 speakers=choice,
                 offline=args.offline,
                 force=args.force,
+                terms_file=args.terms_file,
             )
+            return 0
+        if args.command == "terms":
+            _run_terms(args)
             return 0
         if args.command == "rename":
             mapping = rename_mapping(args.name)
@@ -173,3 +250,35 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(f"Unknown command: {args.command}", file=sys.stderr)
     return 2
+
+
+def _run_terms(args: argparse.Namespace) -> None:
+    path = resolve_terms_path(args.terms_file)
+    if args.terms_command == "path":
+        created = ensure_terms_file(path)
+        print(path)
+        if created:
+            print("Created a new terms file. Updating the app will not change this file.")
+        return
+    if args.terms_command == "list":
+        print(format_terms_list(path), end="")
+        return
+    if args.terms_command == "add":
+        words = args.words
+        if len(words) == 1:
+            print(add_plain(path, words[0]))
+            return
+        if len(words) == 2:
+            print(add_correction(path, words[0], words[1]))
+            return
+        raise TranscriberError(
+            "Pass one word to listen for it, or two words to fix a mishearing. "
+            "Put a phrase in quotes.\n"
+            "transcriber-pro terms add ACMEX\n"
+            "transcriber-pro terms add Max ACMEX\n"
+            'transcriber-pro terms add "cue are ess tee gee" QRSTG'
+        )
+    if args.terms_command == "remove":
+        print(remove_term(path, " ".join(args.words)))
+        return
+    raise TranscriberError(f"Unknown terms command: {args.terms_command}")

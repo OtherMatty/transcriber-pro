@@ -95,6 +95,7 @@ class FasterWhisperEngine:
         *,
         language: str,
         on_progress: ProgressReporter | None = None,
+        hotwords: str | None = None,
     ) -> SpeechResult:
         model = self._load(on_progress)
         say(on_progress, "Transcribing. Progress is how much of the recording is done.")
@@ -111,6 +112,7 @@ class FasterWhisperEngine:
                 no_speech_threshold=NO_SPEECH_THRESHOLD,
                 word_timestamps=WORD_TIMESTAMPS,
                 log_progress=False,
+                **transcription_hints(hotwords),
             )
         except Exception as exc:
             raise TranscriberError(
@@ -279,6 +281,20 @@ def _segment_after_repetition_filter(segment) -> SpeechSegment | None:
         end=float(segment.end),
         text=text,
     )
+
+
+def transcription_hints(hotwords: str | None) -> dict[str, str]:
+    """Bias arguments for faster-whisper.
+
+    This app turns condition_on_previous_text off, so each window starts
+    fresh. faster-whisper still inserts hotwords into every fresh window.
+    initial_prompt reaches only the first window, and passing both stacks
+    them on that window, so the hint is hotwords alone.
+    """
+    cleaned = " ".join((hotwords or "").split())
+    if not cleaned:
+        return {}
+    return {"hotwords": cleaned}
 
 
 def say(progress: ProgressReporter | None, text: str) -> None:

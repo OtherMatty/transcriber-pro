@@ -25,7 +25,7 @@ class Speech:
     def __init__(self, state):
         self.state = state
 
-    def transcribe(self, audio_path, *, language, on_progress=None):
+    def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None):
         return SpeechResult(
             segments=[
                 SpeechSegment(0.0, 1.5, "Hello from the test."),
