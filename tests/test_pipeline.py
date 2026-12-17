@@ -246,6 +246,77 @@ def test_output_folder_flag(tmp_path):
     assert result.output_path.is_file()
 
 
+def test_rename_command_rewrites_the_saved_transcript(tmp_path, capsys):
+    from transcriber_pro.transcript import Speaker, Transcript, TranscriptLine, write_transcript
+
+    destination = tmp_path / "clip.txt"
+    write_transcript(
+        Transcript(
+            source_name="clip.wav",
+            mode_label="Fast",
+            model="small.en",
+            language="en",
+            duration_seconds=2.0,
+            lines=[
+                TranscriptLine(0.0, 1.0, "Hello from the test.", speaker_engine_id="A"),
+                TranscriptLine(1.0, 2.0, "Second line.", speaker_engine_id="B"),
+            ],
+            speakers=[Speaker("A", "Speaker 1"), Speaker("B", "Speaker 2")],
+        ),
+        destination,
+    )
+    code = main(
+        [
+            "rename",
+            str(destination),
+            "--name",
+            "Speaker 1=Alex",
+            "--name",
+            "Speaker 2=Jordan",
+        ]
+    )
+    assert code == 0
+    text = destination.read_text(encoding="utf-8")
+    assert "[00:00:00] Alex: Hello from the test." in text
+    assert "[00:00:01] Jordan: Second line." in text
+    assert "Speakers: Alex, Jordan" in text
+    assert "SPEAKER_" not in text
+    out = capsys.readouterr().out
+    assert "Renamed Speaker 1 to Alex." in out
+    assert f"Saved {destination}" in out
+    other = tmp_path / "copy.txt"
+    assert main(["rename", str(destination), "--name", "Alex=Pat", "--out", str(other)]) == 0
+    assert "Pat: Hello from the test." in other.read_text(encoding="utf-8")
+    assert "Alex: Hello from the test." in destination.read_text(encoding="utf-8")
+
+
+def test_rename_command_reports_a_missing_speaker(tmp_path, capsys):
+    from transcriber_pro.transcript import Speaker, Transcript, TranscriptLine, write_transcript
+
+    destination = tmp_path / "clip.txt"
+    write_transcript(
+        Transcript(
+            source_name="clip.wav",
+            mode_label="Fast",
+            model="small.en",
+            language="en",
+            duration_seconds=1.0,
+            lines=[TranscriptLine(0.0, 1.0, "Hello.", speaker_engine_id="A")],
+            speakers=[Speaker("A", "Speaker 1")],
+        ),
+        destination,
+    )
+    code = main(["rename", str(destination), "--name", "Speaker 9=Alex"])
+    assert code == 2
+    assert "No speaker labeled Speaker 9" in capsys.readouterr().err
+    assert "Speaker 1: Hello." in destination.read_text(encoding="utf-8")
+    missing = main(["rename", str(tmp_path / "missing.txt"), "--name", "Speaker 1=Alex"])
+    assert missing == 2
+    with pytest.raises(SystemExit) as caught:
+        main(["rename", "--help"])
+    assert caught.value.code == 0
+
+
 def test_turns_parser_prefers_exclusive_and_ignores_embeddings():
     from transcriber_pro.engines.pyannote_engine import (
         embeddings_were_returned,

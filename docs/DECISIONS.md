@@ -4,6 +4,36 @@ Newest entries are at the top. Each entry records the date, what was decided, wh
 
 The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. One Fast run has since been timed on the owner's laptop. See [Capability verdicts on the command line](#capability-verdicts).
 
+<a id="packaged-fast-model"></a>
+
+## 2026-12-16 — A future package ships with the Fast model
+
+**Decision:** A future packaged app ships with the small Fast model (`small.en`) included. Quality (`large-v3-turbo`), and any other model that is not in the package, downloads the first time the user needs it. That includes the speaker model when it is not bundled. Matty is fine with that first download. In that packaged app, the default mode is the highest-quality model that is installed. A fresh install ships only Fast, so it starts on Fast. Once a higher-quality model is downloaded, that becomes the default. If more than one model is installed, the user can change the default. The app stays a Python package for now, and the command line still defaults to Quality.
+
+**Why:** Fast is about 484 MB. Quality is about 1.6 GB, so the package stays smaller with Fast inside and Quality fetched later. The best model already on the computer is the one that starts selected, so a fresh install can run without waiting for a download. After Quality is on the machine, it is the default again.
+
+**More:** The measured sizes are in [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md). Today's command-line default is in [Quality is the default](#default-mode). The current install is in [Python 3.12.10 and how the app is installed](#python-packaging).
+
+<a id="rename-speakers"></a>
+
+## 2026-12-16 — Rename speakers on the command line
+
+**Decision:** `transcriber-pro rename <transcript.txt> --name "Speaker 1=Alex"` rewrites a saved transcript. Repeat `--name` for each speaker. The file is updated in place, or written to the file or folder given with `--out`. Speaker 1 stays whoever spoke first. The command changes that label on the Speakers line and on each line for that speaker. It does not run the models and does not use the network. A page for typing the names is still later.
+
+**Why:** There is no page yet. On the first laptop test the labels were renamed with find-and-replace in the text file. The saved file shows the label, not the engine id, so the command renames that label where it is used as a speaker. Spoken words that happen to contain the old label are left as they are. The user reads the file first, because that is how they tell who Speaker 1 is.
+
+**More:** [Issue #6](https://github.com/OtherMatty/transcriber-pro/issues/6). The earlier entry is [How a line gets its speaker](#speaker-line-matching).
+
+<a id="capability-merged"></a>
+
+## 2026-12-15 — Capability check merged
+
+**Decision:** Matty merged [pull request #16](https://github.com/OtherMatty/transcriber-pro/pull/16) on December 15, 2026 (merge commit a8947b7). That closed [issue #11](https://github.com/OtherMatty/transcriber-pro/issues/11). The command-line capability check is in.
+
+**Why:** The check is how v0.1 tells the user what this computer can run. Merging it finishes that issue. The page that greys out a mode is still later. It will use these same verdicts.
+
+**More:** [Capability verdicts on the command line](#capability-verdicts).
+
 <a id="capability-verdicts"></a>
 
 ## 2026-12-14 — Capability verdicts on the command line

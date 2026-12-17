@@ -1,21 +1,28 @@
-"""The transcript, and the speaker labels a later rename can change.
+"""The transcript, and the speaker labels a rename can change.
 
 A speaker keeps two names:
 
 - engine_id: the id from the speaker engine, such as SPEAKER_00. Stable.
-- label: what the text file shows, such as Speaker 1. A later rename changes
-  this and leaves engine_id alone. Render the file again after a rename.
+  It is used while the transcript is built. The saved text file does not
+  include it.
+- label: what the text file shows, such as Speaker 1. A rename changes
+  this and leaves engine_id alone.
 
 Speaker 1 is whoever speaks first, then Speaker 2, and so on.
+The saved file is renamed with `transcriber-pro rename`, which rewrites
+those labels and saves the text again. It does not run a model.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from transcriber_pro.errors import TranscriberError
 from transcriber_pro.progress import format_clock
+
+_STAMPED_LINE = re.compile(r"^\[(\d{2,}:\d{2}:\d{2})\] (.*)$")
 
 
 @dataclass
@@ -155,16 +162,151 @@ def group_words_into_lines(
     return lines
 
 
-def rename_speaker(transcript: Transcript, engine_id: str, new_label: str) -> None:
-    """Change the words the file shows. The engine id stays put."""
-    label = " ".join(new_label.split())
+def clean_speaker_label(raw: str) -> str:
+    """One line, with no comma or colon, so the text file can be read again."""
+    label = " ".join(raw.split())
     if not label:
         raise TranscriberError("A speaker label cannot be empty.")
+    if "," in label or ":" in label:
+        raise TranscriberError("A speaker name cannot include a comma or a colon.")
+    return label
+
+
+def parse_rename_spec(spec: str) -> tuple[str, str]:
+    """'Speaker 1=Alex Rivera' -> ('Speaker 1', 'Alex Rivera')."""
+    if "=" not in spec:
+        raise TranscriberError(
+            'A rename needs an equals sign, such as --name "Speaker 1=Alex".'
+        )
+    old_raw, new_raw = spec.split("=", 1)
+    old = " ".join(old_raw.split())
+    if not old:
+        raise TranscriberError("A speaker label cannot be empty.")
+    return old, clean_speaker_label(new_raw)
+
+
+def rename_mapping(specs: list[str]) -> dict[str, str]:
+    """The --name values, in the order they were given."""
+    mapping: dict[str, str] = {}
+    for spec in specs:
+        old, new = parse_rename_spec(spec)
+        if old in mapping:
+            raise TranscriberError(f"{old} was given two names.")
+        mapping[old] = new
+    if not mapping:
+        raise TranscriberError('Pass at least one --name "Speaker 1=Alex".')
+    return mapping
+
+
+def rename_speaker(transcript: Transcript, engine_id: str, new_label: str) -> None:
+    """Change the words the file shows. The engine id stays put."""
+    label = clean_speaker_label(new_label)
     for speaker in transcript.speakers:
         if speaker.engine_id == engine_id:
             speaker.label = label
             return
     raise TranscriberError(f"No speaker with id {engine_id}.")
+
+
+def rename_transcript_text(text: str, renames: dict[str, str]) -> str:
+    """Replace speaker labels in a saved transcript. Spoken words stay put.
+
+    The Speakers line is the list of labels. A line such as
+    `[00:00:01] Speaker 1: Hello` changes the label and keeps Hello.
+    A later mention of the old label inside the spoken words is left alone.
+    Speaker 1 and Speaker 10 are different labels.
+    """
+    if not renames:
+        raise TranscriberError('Pass at least one --name "Speaker 1=Alex".')
+    lines = text.splitlines()
+    header_end = len(lines)
+    for index, line in enumerate(lines):
+        if line == "":
+            header_end = index
+            break
+    speaker_rows = [
+        index
+        for index, line in enumerate(lines[:header_end])
+        if line.startswith("Speakers:")
+    ]
+    if not speaker_rows:
+        raise TranscriberError(
+            "This transcript has no speaker labels to rename. "
+            "Speaker names are added when a Hugging Face token is set."
+        )
+    if len(speaker_rows) > 1:
+        raise TranscriberError("This transcript has more than one Speakers line.")
+    header = lines[speaker_rows[0]]
+    prefix = "Speakers: "
+    if not header.startswith(prefix):
+        raise TranscriberError(
+            "The Speakers line could not be read. Expected names separated by a comma and a space."
+        )
+    labels = [part.strip() for part in header[len(prefix) :].split(",")]
+    if not labels or any(not label for label in labels):
+        raise TranscriberError(
+            "The Speakers line could not be read. Expected names separated by a comma and a space."
+        )
+    missing = [old for old in renames if old not in labels]
+    if missing:
+        raise TranscriberError(
+            f"No speaker labeled {missing[0]}. This file has: {', '.join(labels)}."
+        )
+    final: list[str] = []
+    seen: set[str] = set()
+    for label in labels:
+        renamed = renames.get(label, label)
+        if renamed in seen:
+            raise TranscriberError(
+                f"{renamed} would be used for two speakers. Choose a different name."
+            )
+        seen.add(renamed)
+        final.append(renamed)
+    lines[speaker_rows[0]] = prefix + ", ".join(final)
+    by_length = sorted(labels, key=len, reverse=True)
+    for index, line in enumerate(lines):
+        match = _STAMPED_LINE.match(line)
+        if not match:
+            continue
+        rest = match.group(2)
+        for label in by_length:
+            label_prefix = f"{label}: "
+            if rest.startswith(label_prefix):
+                renamed = renames.get(label, label)
+                lines[index] = f"[{match.group(1)}] {renamed}: {rest[len(label_prefix):]}"
+                break
+    return "\n".join(lines) + "\n"
+
+
+def resolve_renamed_output(source: Path, out: Path | None) -> Path:
+    """In place, or the file or folder given with --out."""
+    if out is None:
+        return source
+    raw = str(out)
+    if raw.endswith(("/", "\\")) or (out.exists() and out.is_dir()):
+        return out / source.name
+    return out
+
+
+def rename_transcript_file(
+    source: Path | str,
+    renames: dict[str, str],
+    output: Path | str | None = None,
+) -> Path:
+    """Rewrite a saved transcript. No model is loaded and nothing is uploaded."""
+    path = Path(source)
+    if path.is_dir():
+        raise TranscriberError(f"That path is a folder, not a transcript: {path}")
+    if not path.is_file():
+        raise TranscriberError(f"Could not find the file: {path}")
+    try:
+        original = path.read_text(encoding="utf-8")
+    except UnicodeError as exc:
+        raise TranscriberError("The transcript could not be read as a text file.") from exc
+    updated = rename_transcript_text(original, renames)
+    destination = resolve_renamed_output(path, None if output is None else Path(output))
+    write_text_file(destination, updated)
+    return destination
 
 
 def render_transcript(transcript: Transcript) -> str:
@@ -213,10 +355,14 @@ def resolve_output_path(audio: Path, out: Path | None) -> Path:
     return out
 
 
-def write_transcript(transcript: Transcript, output_path: Path) -> None:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    partial = output_path.with_suffix(output_path.suffix + ".partial")
-    text = render_transcript(transcript)
+def write_text_file(path: Path, text: str) -> None:
+    """Write text, then replace the destination. A crash does not leave a half file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(path.suffix + ".partial")
     with partial.open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(text)
-    partial.replace(output_path)
+    partial.replace(path)
+
+
+def write_transcript(transcript: Transcript, output_path: Path) -> None:
+    write_text_file(output_path, render_transcript(transcript))

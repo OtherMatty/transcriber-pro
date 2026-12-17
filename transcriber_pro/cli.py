@@ -9,12 +9,14 @@ from __future__ import annotations
 import argparse
 import sys
 import traceback
+from pathlib import Path
 
 from transcriber_pro import __version__
 from transcriber_pro.capability import format_machine_report, read_machine_facts
 from transcriber_pro.errors import TranscriberError, public_error
 from transcriber_pro.pipeline import transcribe_file
 from transcriber_pro.settings import DEFAULT_MODE, MODES
+from transcriber_pro.transcript import rename_mapping, rename_transcript_file
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -85,6 +87,30 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run even if the capability check says this mode will not fit.",
     )
 
+    rename = commands.add_parser(
+        "rename",
+        parents=[common],
+        help="Rename Speaker 1, Speaker 2, and so on in a saved transcript.",
+    )
+    rename.add_argument("transcript", help="Path to a transcript .txt file.")
+    rename.add_argument(
+        "--name",
+        action="append",
+        required=True,
+        metavar="OLD=NEW",
+        help=(
+            'Replace one label. Example: --name "Speaker 1=Alex". '
+            "Repeat this for each speaker. Read the text file first so you know who is who."
+        ),
+    )
+    rename.add_argument(
+        "--out",
+        help=(
+            "Where to write the renamed text. A folder uses the same file name inside it. "
+            "Omit this to update the transcript in place."
+        ),
+    )
+
     commands.add_parser(
         "capability",
         parents=[common],
@@ -115,6 +141,22 @@ def main(argv: list[str] | None = None) -> int:
                 offline=args.offline,
                 force=args.force,
             )
+            return 0
+        if args.command == "rename":
+            mapping = rename_mapping(args.name)
+            destination = rename_transcript_file(
+                args.transcript,
+                mapping,
+                None if args.out is None else Path(args.out),
+            )
+            changed = False
+            for old, new in mapping.items():
+                if old != new:
+                    print(f"Renamed {old} to {new}.")
+                    changed = True
+            if not changed:
+                print("No labels changed.")
+            print(f"Saved {destination}")
             return 0
     except TranscriberError as exc:
         print(str(exc), file=sys.stderr)

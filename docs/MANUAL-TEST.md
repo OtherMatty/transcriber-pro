@@ -27,5 +27,12 @@ Use this after the app is installed. First-time Windows install is [SETUP-WINDOW
 
    You can turn on airplane mode first. The transcript should still be written. The window should not say it is downloading. If it says the model is not on this computer, the first download did not finish. Connect, run once without `--offline`, then try again.
 7. Optional: `transcriber-pro capability` prints processors, memory, and a verdict for Quality and Fast (OK, slow, or won't fit), with a rough time for a 5-minute recording.
+8. Rename a label, after the text file shows `Speaker 1:` lines:
+
+   ```text
+   transcriber-pro rename C:\Users\YOURNAME\Desktop\test.txt --name "Speaker 1=Alex"
+   ```
+
+   Open the text file again. The Speakers line and the Speaker 1 lines now say Alex. The words are the same. When the file has a second speaker, add `--name "Speaker 2=Jordan"`.
 
 Write down how long Fast and Quality took, and whether the words and the speaker labels look right. Describe the clip in words (length, file type, what was wrong). Do not attach the clip or the transcript.
