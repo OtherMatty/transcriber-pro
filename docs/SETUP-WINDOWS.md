@@ -6,7 +6,7 @@ Transcriber Pro turns one audio or video file on your computer into a text file.
 
 **What was checked.** On 14 December 2026 the owner ran this setup on his Windows 11 laptop (HP EliteBook, Intel Core i7-8665U, 4 cores and 8 threads, 32 GB of memory, no NVIDIA graphics card). Install, `transcriber-pro --help`, `transcriber-pro capability`, Fast, and Quality all worked. Python was 3.12.10. PyTorch was the CPU build. ffmpeg was 9.1, the shared build, installed with `winget` as `Gyan.FFmpeg.Shared`. The same install commands were also run on Linux. Steps that the laptop test did not cover are marked **Unverified on Windows.**
 
-You need about 10 GB of free disk space. Quality's speech model is about 1.6 GB. Fast's is about 484 MB. The speaker-recognition libraries took about 1.6 GB of disk on Linux.
+You need about 10 GB of free disk space. Quality's speech model is about 641 MB. Fast's is about 484 MB. The speaker-recognition libraries took about 1.6 GB of disk on Linux.
 
 ## 1. Install Python 3.12.10
 
@@ -232,11 +232,11 @@ transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a"
 
 You can also write `--mode quality`. It is the same choice.
 
-The first Quality run downloads `large-v3-turbo`, about 1.6 GB. A short clip still has to load that model, which can take a minute before the percentage starts moving. The window prints a line while it loads, and another line if loading goes on.
+The first Quality run downloads NVIDIA Parakeet TDT 0.6B v3 (int8), about 641 MB. A short clip still has to load that model, which can take a minute before the percentage starts moving. The window prints a line while it loads, and another line if loading goes on.
 
-The text file is overwritten with the Quality transcript. The top line of the body says `Mode: Quality (large-v3-turbo)`.
+The text file is overwritten with the Quality transcript. The top line of the body says `Mode: Quality (parakeet-tdt-0.6b-v3)`.
 
-For a real meeting, Quality on this kind of laptop can take several hours for two hours of audio. The percentage lines are how you tell it is still working. A two-hour file is the wrong first test. Use the short clip first.
+Quality splits a long recording at pauses and prints progress as it goes. A two-hour file is the wrong first test. Use the short clip first.
 
 To stop a run, click the PowerShell window and press Ctrl+C. The text file is written at the end, so a stopped run does not leave a finished transcript.
 
@@ -255,11 +255,11 @@ You do not need to open the files inside. Do not delete the folder if you want l
 | What | About how big | When it downloads |
 | --- | --- | --- |
 | Fast speech model, `small.en` | about 484 MB | First Fast run |
-| Quality speech model, `large-v3-turbo` | about 1.6 GB | First Quality run |
+| Quality speech model, Parakeet TDT 0.6B v3 int8 | about 641 MB | First Quality run |
 | Speaker model, pyannote community-1 | about 40 MB | First run that has a token |
 | Speaker libraries (PyTorch and related) | about 1.6 GB installed | The install in step 9 |
 
-On Linux, with this code, the Fast weights file was 483,545,366 bytes (about 484 MB) and the Quality weights file was 1,617,884,929 bytes (about 1.6 GB). The Windows folder size was not measured on a Windows PC. **Unverified on Windows.**
+On Linux, with the earlier Fast code, the Fast weights file was 483,545,366 bytes (about 484 MB). The Quality Parakeet files are 671,607,391 bytes (about 641 MB) on the public model page. The Windows folder size was not measured on a Windows PC. **Unverified on Windows.**
 
 ## 15. Speaker labels (optional)
 
@@ -393,13 +393,13 @@ transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a" --mode fast --no
 
 If the message says the model is not on this computer, the first download did not finish. Connect, run the same command without `--offline`, wait until it says Saved, then try `--offline` again.
 
-Quality works the same way. After the 1.6 GB model has downloaded once, add `--offline` to a Quality run too.
+Quality works the same way. After the Parakeet model has downloaded once, add `--offline` to a Quality run too.
 
 ## 17. A longer recording
 
 After the short clip looks right, try a longer one. Plug the laptop in. Windows may go to sleep and pause the job. **Unverified on Windows.** Before a long run: Start, Settings, System, Power, and set sleep while plugged in to Never. Set it back when you are done.
 
-Progress lines keep printing. A 2-hour meeting on Quality can take several hours on this laptop. That estimate is from published benchmarks, not a timing from this PC yet. Fast is the shorter wait. Quality stays the default because the transcript is better.
+Progress lines keep printing. Quality stays the default because the transcript is the one meant for meetings. The capability command prints a rough time. That Quality time has not been measured on this laptop yet.
 
 The text file lands next to the recording, unless you pass `--out`. To put it in a folder you choose:
 
@@ -443,7 +443,7 @@ Speaker labels stay off until the torch install succeeds and you install again w
 
 **The download stops part way.** Run the same command again. It continues. You need a few GB free. If the disk is full, free space and run it again.
 
-**The PC runs out of memory.** Close other programs, especially browser windows with many tabs. Use `--mode fast` for the next try. Quality needs more memory than Fast. This app runs them one after the other so both models are not loaded together.
+**The PC runs out of memory.** Close other programs, especially browser windows with many tabs. Use `--mode fast` for the next try. This app runs speech and speakers one after the other so both models are not loaded together.
 
 **A path is too long.** Click **Disable path length limit** in the Python installer (step 1), or move the project folder closer to `C:\Users\YOURNAME`.
 

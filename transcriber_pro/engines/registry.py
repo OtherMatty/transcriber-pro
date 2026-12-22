@@ -2,7 +2,6 @@
 
 Not registered, on purpose, until a later issue builds them:
 
-- speech: "parakeet" (NVIDIA Parakeet v3 through sherpa-onnx)
 - speakers: "senko" (optional fast speaker plug-in), "nemotron"
 """
 
@@ -15,6 +14,7 @@ from transcriber_pro.settings import Mode
 
 SPEECH_ENGINES: dict[str, str] = {
     "faster-whisper": "transcriber_pro.engines.faster_whisper_engine:FasterWhisperEngine",
+    "parakeet": "transcriber_pro.engines.parakeet_engine:ParakeetEngine",
 }
 
 SPEAKER_ENGINES: dict[str, str] = {
@@ -22,7 +22,6 @@ SPEAKER_ENGINES: dict[str, str] = {
 }
 
 _LATER = {
-    "parakeet": "speech",
     "senko": "speaker",
     "nemotron": "speaker",
 }

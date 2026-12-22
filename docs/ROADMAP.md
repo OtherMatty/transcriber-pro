@@ -12,7 +12,7 @@ Styled Word export has moved out of v0.1. It is the next step, v0.2. Speaker nam
 
 Drop in one recording. Get a transcript with Speaker 1 / Speaker 2 that can be renamed, saved as a plain text file, fully offline.
 
-**Quality** is the default (Whisper large-v3-turbo). **Fast** uses Whisper small.en. Both run through faster-whisper on the CPU. Speakers use pyannote (community-1). The command line picks the mode with `--mode`. A page with a toggle is later.
+**Quality** is the default (NVIDIA Parakeet TDT 0.6B v3, int8, through sherpa-onnx). **Fast** uses Whisper small.en through faster-whisper. Both run on the CPU, English only. Speakers use pyannote (community-1). The command line picks the mode with `--mode`. A page with a toggle is later.
 
 `transcriber-pro capability` prints a verdict for each mode (OK, slow, or won't fit) and a rough time for a 5-minute recording. `transcribe` stops when a mode will not fit, unless `--force` is set. A slow verdict prints a warning and continues. The later GUI greys out a mode from these same verdicts.
 
@@ -83,5 +83,5 @@ The command line is the prototype. These wait until that backend is dialed in.
 Not a numbered version yet. These use the plug-in slots, so they can be added without a rebuild.
 
 - [ ] Optional fast speaker plug-in: Senko (MIT, no account, returns voice fingerprints)
-- [ ] Candidate second speech-to-text engine: NVIDIA Parakeet v3 through sherpa-onnx
+- [x] Second speech-to-text engine: NVIDIA Parakeet TDT 0.6B v3 through sherpa-onnx, used as Quality
 - [ ] Another speaker candidate, if we need it: NVIDIA Nemotron 3 Diarization

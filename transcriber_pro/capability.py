@@ -6,8 +6,10 @@ below are the whole model.
 Reference run, on the owner's Windows laptop (8 logical processors, 4 cores,
 32 GB, no NVIDIA graphics card): Fast, including speaker recognition, took
 2:46 for a 5:44 m4a. A 5-minute estimate is that time times (5:00 / 5:44),
-then times (8 / logical processors on this computer). Quality has not been
-timed. It is shown as 3 to 5 times the Fast number, and the report says so.
+then times (8 / logical processors on this computer). Quality (Parakeet)
+has not been timed on that laptop. Published CPU numbers put Parakeet
+faster than Whisper, and speaker recognition still runs after speech, so
+the 5-minute Quality estimate is 1 to 2 times the Fast number.
 
 What each fact does:
 - Logical processors scale the time. That is the thread count the speech
@@ -42,29 +44,32 @@ REFERENCE_LOGICAL_CPUS = 8
 REFERENCE_CLIP_SECONDS = 5 * 60 + 44
 REFERENCE_FAST_SECONDS = 2 * 60 + 46
 FIVE_MINUTE_SECONDS = 5 * 60
-# Quality was slower. There is no exact timing, so the report uses this range.
-QUALITY_VS_FAST_LOW = 3
-QUALITY_VS_FAST_HIGH = 5
+# Quality has not been timed on the reference laptop. The report uses this range.
+QUALITY_VS_FAST_LOW = 1
+QUALITY_VS_FAST_HIGH = 2
 # This build never uses the card. 1 means a GPU does not shorten the estimate.
 NVIDIA_GPU_TIME_FACTOR = 1
 
-# Published peaks, rounded up: small.en about 1.3 GB, large-v3-turbo about 2.8 GB.
+# Download size of the four required Parakeet files, in bytes.
+PARAKEET_DOWNLOAD_BYTES = 671_607_391
+
+# Published peaks, rounded up: small.en about 1.3 GB, Parakeet int8 about 1.2-3 GB.
 # See docs/research/stt-engines.md, memory note in section 5.
 FAST_MIN_FREE_BYTES = int(1.5 * _GIB)
-QUALITY_MIN_FREE_BYTES = 3 * _GIB
+QUALITY_MIN_FREE_BYTES = int(2.5 * _GIB)
 FAST_MIN_TOTAL_BYTES = 2 * _GIB
 QUALITY_MIN_TOTAL_BYTES = 4 * _GIB
 
 # Free memory above the minimum, but tight.
 FAST_SLOW_BELOW_FREE_BYTES = 3 * _GIB
-QUALITY_SLOW_BELOW_FREE_BYTES = 6 * _GIB
+QUALITY_SLOW_BELOW_FREE_BYTES = 4 * _GIB
 # Installed memory, as the OS reports it. That number sits a little under the
 # sticker: a 16 GB PC often reports about 15.6 GB. The cutoffs sit between the
 # sticker sizes so that gap does not flip the verdict. Under 6 GB is tight for
-# Fast (an 8 GB PC still passes). Under 12 GB is tight for Quality (a 16 GB PC
-# still passes, an 8 GB PC does not).
+# Fast (an 8 GB PC still passes). Under 6 GB is also tight for Quality, whose
+# published peak is about 3 GB.
 FAST_SLOW_BELOW_TOTAL_BYTES = 6 * _GIB
-QUALITY_SLOW_BELOW_TOTAL_BYTES = 12 * _GIB
+QUALITY_SLOW_BELOW_TOTAL_BYTES = 6 * _GIB
 # Fewer than the 4-core floor is slow. The 2-core work desktop is this case.
 SLOW_BELOW_CORES = 4
 
@@ -88,7 +93,7 @@ class ModeAssessment:
     """One mode, for the report and for a later GUI.
 
     seconds_low and seconds_high are a 5-minute recording, including speaker
-    recognition. Fast uses the same number for both. Quality is the 3-to-5
+    recognition. Fast uses the same number for both. Quality is the 1-to-2
     range. reason is empty when the verdict is OK.
     """
 
@@ -296,7 +301,7 @@ def _mode_line(item: ModeAssessment) -> str:
     if item.mode == "quality":
         note = (
             f"estimate: not timed, about {QUALITY_VS_FAST_LOW} to "
-            f"{QUALITY_VS_FAST_HIGH} times Fast"
+            f"{QUALITY_VS_FAST_HIGH} times Fast; Parakeet speech plus speakers"
         )
     else:
         note = (

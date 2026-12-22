@@ -78,6 +78,7 @@ def test_importing_the_app_does_not_load_the_engines():
     import transcriber_pro.cli  # noqa: F401
 
     assert "faster_whisper" not in sys.modules
+    assert "sherpa_onnx" not in sys.modules
     assert "torch" not in sys.modules
     assert "pyannote" not in sys.modules
     assert "pyannote.audio" not in sys.modules
@@ -85,9 +86,9 @@ def test_importing_the_app_does_not_load_the_engines():
 
 def test_registry_keeps_later_plugins_unregistered():
     assert "faster-whisper" in SPEECH_ENGINES
+    assert "parakeet" in SPEECH_ENGINES
     assert "pyannote" in SPEAKER_ENGINES
     assert "senko" not in SPEAKER_ENGINES
-    assert "parakeet" not in SPEECH_ENGINES
     with pytest.raises(TranscriberError) as caught:
         load_engine_class(SPEAKER_ENGINES, "senko", "speaker")
     assert "later plug-in" in str(caught.value)
@@ -141,7 +142,7 @@ def test_speakers_are_numbered_and_the_token_is_not_written(tmp_path):
     assert TOKEN not in text
     assert TOKEN not in buffer.getvalue()
     assert result.transcript.speakers[0].engine_id == "SPEAKER_01"
-    assert "Quality (large-v3-turbo)" in text
+    assert "Quality (parakeet-tdt-0.6b-v3)" in text
     assert "Source: clip.wav" in text
 
 
@@ -196,6 +197,7 @@ def test_cli_defaults_to_quality_and_can_switch_to_fast(monkeypatch, tmp_path):
     assert seen["mode"] == "quality"
     assert seen["speakers"] is None
     assert seen["offline"] is False
+    assert "language" not in seen
     assert main(["transcribe", str(audio), "--mode", "fast", "--no-speakers", "--offline"]) == 0
     assert seen["mode"] == "fast"
     assert seen["speakers"] is False
@@ -216,7 +218,7 @@ def test_capability_command_prints_verdicts(capsys):
     code = main(["capability"])
     assert code == 0
     out = capsys.readouterr().out
-    assert "Quality (large-v3-turbo)" in out
+    assert "Quality (parakeet-tdt-0.6b-v3)" in out
     assert "Fast (small.en)" in out
     assert "OK" in out or "slow" in out or "won't fit" in out
 

@@ -114,10 +114,28 @@ def load_terms_if_present(path: Path) -> KnownTerms:
     return known_from_text(read_terms_text(path), path)
 
 
-def describe_for_run(known: KnownTerms) -> str | None:
-    """One progress line, or None when the list will not change this run."""
+def describe_for_run(known: KnownTerms, *, biasing: bool = True) -> str | None:
+    """One progress line, or None when the list will not change this run.
+
+    biasing is True only when the chosen speech engine actually listens
+    for the hint list. Quality's Parakeet plug-in does not, so the line
+    says corrections will be applied after transcription.
+    """
     if not known.hotwords and not known.corrections:
         return None
+    count = len(known.corrections)
+    label = "correction" if count == 1 else "corrections"
+    if not biasing:
+        if count == 0:
+            return (
+                "Known terms: this Quality engine does not listen for extra words "
+                "during recognition. Post-transcription corrections will be applied "
+                "when a correction is on the list."
+            )
+        return (
+            "Known terms: this Quality engine does not listen for extra words "
+            f"during recognition. {count} {label} will be applied after."
+        )
     bias = known.bias_terms()
     total = len(known.hotwords)
     if total == 0:
@@ -128,10 +146,8 @@ def describe_for_run(known: KnownTerms) -> str | None:
         listen = f"listening for {total} words"
     else:
         listen = f"listening for {len(bias)} of {total} words"
-    count = len(known.corrections)
     if count == 0:
         return f"Known terms: {listen}."
-    label = "correction" if count == 1 else "corrections"
     return f"Known terms: {listen}. {count} {label} will be applied after."
 
 

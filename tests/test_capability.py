@@ -10,6 +10,7 @@ import pytest
 from transcriber_pro.capability import (
     FIVE_MINUTE_SECONDS,
     NVIDIA_GPU_TIME_FACTOR,
+    PARAKEET_DOWNLOAD_BYTES,
     QUALITY_VS_FAST_HIGH,
     QUALITY_VS_FAST_LOW,
     REFERENCE_CLIP_SECONDS,
@@ -73,27 +74,28 @@ def test_constants_match_the_measured_run():
     assert REFERENCE_CLIP_SECONDS == 5 * 60 + 44
     assert REFERENCE_FAST_SECONDS == 2 * 60 + 46
     assert FIVE_MINUTE_SECONDS == 5 * 60
-    assert QUALITY_VS_FAST_LOW == 3
-    assert QUALITY_VS_FAST_HIGH == 5
+    assert QUALITY_VS_FAST_LOW == 1
+    assert QUALITY_VS_FAST_HIGH == 2
     assert NVIDIA_GPU_TIME_FACTOR == 1
+    assert PARAKEET_DOWNLOAD_BYTES == 671_607_391
 
 
 def test_reference_laptop_is_ok_for_both_modes():
     quality, fast = assess_modes(_facts())
     assert (quality.verdict, fast.verdict) == (VERDICT_OK, VERDICT_OK)
     assert quality.reason == "" and fast.reason == ""
-    assert quality.model == "large-v3-turbo"
+    assert quality.model == "parakeet-tdt-0.6b-v3"
     assert fast.model == "small.en"
     # 5:00 * (2:46 / 5:44) = 300 * 166 / 344 = 144.77, rounded to 145 seconds.
     assert fast.seconds_low == fast.seconds_high == 145
     assert quality.seconds_low == 145 * QUALITY_VS_FAST_LOW
     assert quality.seconds_high == 145 * QUALITY_VS_FAST_HIGH
     text = format_machine_report(_facts())
-    assert "Quality (large-v3-turbo): OK" in text
+    assert "Quality (parakeet-tdt-0.6b-v3): OK" in text
     assert "Fast (small.en): OK" in text
     assert "About 2 minutes 25 seconds" in text
-    assert "About 7 minutes 15 seconds to 12 minutes 5 seconds" in text
-    assert "estimate: not timed, about 3 to 5 times Fast" in text
+    assert "About 2 minutes 25 seconds to 4 minutes 50 seconds" in text
+    assert "estimate: not timed, about 1 to 2 times Fast" in text
     assert "scaled from 2:46 for a 5:44 recording" in text
     assert "won't fit" not in text
 
@@ -150,7 +152,7 @@ def test_low_free_memory_will_not_fit_and_suggests_fast():
     assert quality.verdict == VERDICT_WONT_FIT
     assert fast.verdict == VERDICT_WONT_FIT
     assert "Try Fast" in quality.reason
-    assert "3.0 GB" in quality.reason
+    assert "2.5 GB" in quality.reason
     assert "1.0 GB" in quality.reason
     assert "Try Fast" not in fast.reason
     assert "Close other programs" in fast.reason
@@ -159,8 +161,8 @@ def test_low_free_memory_will_not_fit_and_suggests_fast():
     with pytest.raises(TranscriberError, match="--force"):
         check_mode_fits("fast", cramped)
 
-    # 2.5 GB free: Quality will not fit, Fast is only tight.
-    tight = _facts(available_ram_bytes=int(2.5 * _GIB))
+    # 2.0 GB free: Quality will not fit, Fast is only tight.
+    tight = _facts(available_ram_bytes=int(2.0 * _GIB))
     assert assess_mode("quality", tight).verdict == VERDICT_WONT_FIT
     assert "Try Fast" in assess_mode("quality", tight).reason
     assert assess_mode("fast", tight).verdict == VERDICT_SLOW
@@ -171,12 +173,10 @@ def test_ram_a_little_under_the_sticker_does_not_flip_the_verdict():
     sixteen = _facts(ram_bytes=int(15.6 * _GIB), available_ram_bytes=10 * _GIB)
     assert assess_mode("quality", sixteen).verdict == VERDICT_OK
     assert assess_mode("fast", sixteen).verdict == VERDICT_OK
-    # An 8 GB PC often reports about 7.7 GB. Fast still fits. Quality is tight.
+    # An 8 GB PC often reports about 7.7 GB. Fast and Quality both fit.
     eight = _facts(ram_bytes=int(7.7 * _GIB), available_ram_bytes=6 * _GIB)
     assert assess_mode("fast", eight).verdict == VERDICT_OK
-    quality = assess_mode("quality", eight)
-    assert quality.verdict == VERDICT_SLOW
-    assert "7.7 GB" in quality.reason
+    assert assess_mode("quality", eight).verdict == VERDICT_OK
 
 
 def test_tiny_installed_memory_will_not_fit_quality():
@@ -224,7 +224,7 @@ def test_force_runs_when_the_mode_will_not_fit(monkeypatch, tmp_path):
 
 
 def test_cli_stops_and_force_overrides(monkeypatch, tmp_path, capsys):
-    facts = _facts(available_ram_bytes=int(2.5 * _GIB))
+    facts = _facts(available_ram_bytes=int(2.0 * _GIB))
     monkeypatch.setattr("transcriber_pro.capability.read_machine_facts", lambda: facts)
     built = {"n": 0}
 

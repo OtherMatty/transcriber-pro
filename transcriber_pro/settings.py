@@ -1,7 +1,7 @@
 """Mode, device, and model names. Changing speed is a setting, not a code change.
 
-large-v3 is intentionally absent. It is slower, uses much more memory, and
-one published test saw it write words that were not spoken.
+Fast uses faster-whisper small.en. Quality uses NVIDIA Parakeet TDT 0.6B v3
+through sherpa-onnx. The app is English-only.
 """
 
 from __future__ import annotations
@@ -37,11 +37,13 @@ NUM_WORKERS = 1
 DEFAULT_SPEECH_ENGINE = "faster-whisper"
 DEFAULT_SPEAKER_ENGINE = "pyannote"
 PYANNOTE_MODEL = "pyannote/speaker-diarization-community-1"
+LANGUAGE = "en"
 
 # Shown before a first-time download. Disk size, not RAM.
+# Parakeet's four required files are 671,607,391 bytes, about 641 MB.
 DOWNLOAD_HINTS = {
     "small.en": "about 484 MB",
-    "large-v3-turbo": "about 1.6 GB",
+    "parakeet-tdt-0.6b-v3": "about 641 MB",
 }
 
 AUDIO_SUFFIXES = {
@@ -63,26 +65,32 @@ AUDIO_SUFFIXES = {
 
 @dataclass(frozen=True)
 class Mode:
-    """One speed the user can pick. Both modes use the same speech engine."""
+    """One speed the user can pick. Each mode names its speech engine."""
 
     name: str
     label: str
     model: str
     summary: str
+    speech_engine: str
+    supports_hotwords: bool
 
 
 MODES: dict[str, Mode] = {
     "quality": Mode(
         name="quality",
         label="Quality",
-        model="large-v3-turbo",
-        summary="Better transcript. Slower. This is the default.",
+        model="parakeet-tdt-0.6b-v3",
+        summary="Better transcript on meetings. This is the default.",
+        speech_engine="parakeet",
+        supports_hotwords=False,
     ),
     "fast": Mode(
         name="fast",
         label="Fast",
         model="small.en",
         summary="English only. Quicker, and a smaller download.",
+        speech_engine="faster-whisper",
+        supports_hotwords=True,
     ),
 }
 
@@ -101,17 +109,12 @@ def get_mode(name: str) -> Mode:
     return mode
 
 
-def validate_language(mode: Mode, language: str) -> str:
-    """Return a language code the chosen model can use."""
-    code = (language or "en").strip().lower()
-    if code in {"english", "en-us", "en-gb"}:
-        code = "en"
-    if mode.name == "fast" and code != "en":
-        raise TranscriberError(
-            "Fast uses the English-only model small.en. "
-            "For another language, run again with --mode quality."
-        )
-    return code
+def validate_language(language: str | None = None) -> str:
+    """This app transcribes English only."""
+    code = (language or LANGUAGE).strip().lower()
+    if code in {"english", "en-us", "en-gb", "en"}:
+        return LANGUAGE
+    raise TranscriberError("This version transcribes English only.")
 
 
 def cpu_thread_count() -> int:

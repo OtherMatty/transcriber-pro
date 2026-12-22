@@ -4,6 +4,18 @@ A fully local, offline desktop app that turns a recording into a transcript on y
 
 **Status: command-line prototype.** One local file can become a text transcript on your computer. The browser page is not built yet, and there is no installer yet. Windows setup, written for a first install: [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md).
 
+## What it can do
+
+- `transcriber-pro transcribe` turns one local audio or video file into a text file. English only.
+- Quality is the default. It uses NVIDIA Parakeet TDT 0.6B v3 (int8). Fast is `--mode fast` and uses faster-whisper `small.en`.
+- `--out` writes the text to a file or an existing folder. Without it, the text sits next to the recording.
+- `--offline` uses models already on this computer and does not use the network.
+- `--speakers` requires speaker labels. `--no-speakers` writes words only.
+- `--force` runs a mode even if `capability` says it will not fit.
+- `transcriber-pro rename` changes Speaker 1, Speaker 2, and so on in a saved text file.
+- `transcriber-pro terms` keeps a personal list of names and mishearings.
+- `transcriber-pro capability` says whether Quality and Fast will run on this computer, with a rough time for a 5-minute recording.
+
 ## Why
 
 1. A useful private transcription tool.
@@ -38,7 +50,7 @@ Out of scope for v0.1, the first milestone:
 - Location, Description, and Date/Time fields
 - PDF and HTML export
 - Summaries
-- Optional plug-ins: Senko for faster speaker recognition, and NVIDIA Parakeet v3 as a second speech-to-text engine
+- Optional plug-in: Senko for faster speaker recognition
 - Accounts, billing, or an online service
 - Shipping this as a product for the general public
 
@@ -78,7 +90,7 @@ Decisions so far are in [docs/DECISIONS.md](docs/DECISIONS.md). The engine compa
 **Decided:**
 
 - **App shape.** v0.1 is a local browser-style page. It stays on this computer. Full desktop app conventions can wait.
-- **Speech-to-text.** faster-whisper, on the CPU, with no account. Quality uses large-v3-turbo and is the default. Fast uses small.en.
+- **Speech-to-text.** English only. Quality uses NVIDIA Parakeet TDT 0.6B v3 (int8, through sherpa-onnx) and is the default. Fast uses faster-whisper small.en. Both run on the CPU, with no account.
 - **Speaker recognition.** pyannote (community-1) is the default. Senko is an optional faster plug-in.
 - **v0.1 file.** A plain text file in a folder the user chooses. A styled Word file is v0.2.
 - **First launch.** `transcriber-pro capability` shows what this computer can run, with a verdict and a rough time.
@@ -108,7 +120,7 @@ transcriber-pro transcribe path/to/recording.m4a --mode fast
 transcriber-pro rename path/to/recording.txt --name "Speaker 1=Alex" --name "Speaker 2=Jordan"
 ```
 
-On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode fast` to use Quality, which is the default. `capability` prints OK, slow, or won't fit for Quality and Fast, with a rough time for a 5-minute recording. If the chosen mode will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. After the text file exists, read it so you know which voice is Speaker 1, then run `rename`. Repeat `--name` for each speaker. The command updates that file. Add `--out` and a file path, or an existing folder, to write a copy instead. Words and names the transcriber usually gets wrong are kept in a list on this computer. The commands are under [Known terms](#known-terms). The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
+On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode fast` to use Quality, which is the default. Both modes are English. `capability` prints OK, slow, or won't fit for Quality and Fast, with a rough time for a 5-minute recording. If the chosen mode will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. After the text file exists, read it so you know which voice is Speaker 1, then run `rename`. Repeat `--name` for each speaker. The command updates that file. Add `--out` and a file path, or an existing folder, to write a copy instead. Words and names the transcriber usually gets wrong are kept in a list on this computer. The commands are under [Known terms](#known-terms). The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
 
 ## Known terms
 
@@ -177,8 +189,9 @@ The app's own code is MIT, same as [LICENSE](LICENSE). These are the pieces it i
 
 | Piece | License | What it is |
 | --- | --- | --- |
-| faster-whisper | MIT | Speech-to-text |
-| CTranslate2 | MIT | Runs the speech model on the CPU |
+| faster-whisper | MIT | Speech-to-text for Fast |
+| CTranslate2 | MIT | Runs the Fast speech model on the CPU |
+| sherpa-onnx | Apache-2.0 | Runs the Quality speech model on the CPU. PyPI has a Windows wheel for Python 3.12 (`cp312`, `win_amd64`), so a normal install does not need C++ build tools |
 | PyAV (`av`) | BSD-3-Clause | Reads the recording for speech-to-text. The wheel bundles its own ffmpeg libraries. PyAV 19 removed an argument the current faster-whisper release still passes. This app drops that argument so a normal install can open the file |
 | huggingface_hub | Apache-2.0 | Downloads a model once |
 | tokenizers | Apache-2.0 | Whisper tokenizer |
@@ -190,7 +203,8 @@ The app's own code is MIT, same as [LICENSE](LICENSE). These are the pieces it i
 | torchaudio | BSD-2-Clause | Audio helpers used with PyTorch |
 | torchcodec | BSD-3-Clause | Reads audio for speaker recognition. Needs ffmpeg on the computer |
 | pyannoteai-sdk | MIT | Installed because pyannote.audio depends on it. This app does not call it and does not upload audio |
-| Whisper weights `small.en` and `large-v3-turbo` | MIT | Speech models, downloaded on first use |
+| Whisper weights `small.en` | MIT | Fast speech model, downloaded on first use |
+| NVIDIA Parakeet TDT 0.6B v3, int8 ONNX export (`encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt`) | CC-BY-4.0 | Quality speech model, downloaded on first use from the public repo `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`. The four required files are 671,607,391 bytes |
 | pyannote `speaker-diarization-community-1` | CC-BY-4.0, gated | Speaker model, downloaded on first use after you accept the terms |
 
 Sharing the app with other people is still a separate check, because of the gated speaker model. See [docs/DECISIONS.md](docs/DECISIONS.md#speaker-recognition).

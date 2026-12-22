@@ -59,7 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--mode",
         choices=tuple(MODES),
         default=DEFAULT_MODE,
-        help="quality (default, large-v3-turbo) or fast (small.en, English).",
+        help="quality (default, Parakeet TDT 0.6B v3) or fast (small.en). English only.",
     )
     transcribe.add_argument(
         "--out",
@@ -67,11 +67,6 @@ def build_parser() -> argparse.ArgumentParser:
             "Where to write the text. A folder uses the recording name inside it. "
             "Omit this to write the .txt next to the recording."
         ),
-    )
-    transcribe.add_argument(
-        "--language",
-        default="en",
-        help="Language code. Default: en. Fast is English only.",
     )
     speakers = transcribe.add_mutually_exclusive_group()
     speakers.add_argument(
@@ -209,7 +204,6 @@ def main(argv: list[str] | None = None) -> int:
                 args.file,
                 mode=args.mode,
                 output=args.out,
-                language=args.language,
                 speakers=choice,
                 offline=args.offline,
                 force=args.force,

@@ -1,8 +1,8 @@
 """What a speech engine and a speaker engine must provide.
 
-The pipeline talks to these shapes only. faster-whisper and pyannote are the
-first implementations. A later plug-in (Parakeet, Senko, Nemotron) is another
-class behind the same methods, registered by name. See engines/registry.py.
+The pipeline talks to these shapes only. faster-whisper, Parakeet, and
+pyannote are the implementations. A later plug-in (Senko, Nemotron) is
+another class behind the same methods, registered by name. See engines/registry.py.
 """
 
 from __future__ import annotations

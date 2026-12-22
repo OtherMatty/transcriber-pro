@@ -27,7 +27,7 @@ from transcriber_pro.settings import (
     AUDIO_SUFFIXES,
     DEFAULT_MODE,
     DEFAULT_SPEAKER_ENGINE,
-    DEFAULT_SPEECH_ENGINE,
+    LANGUAGE,
     get_mode,
     validate_language,
 )
@@ -77,10 +77,10 @@ def transcribe_file(
     *,
     mode: str = DEFAULT_MODE,
     output: Path | str | None = None,
-    language: str = "en",
+    language: str = LANGUAGE,
     speakers: bool | None = None,
     offline: bool = False,
-    speech_engine_name: str = DEFAULT_SPEECH_ENGINE,
+    speech_engine_name: str | None = None,
     speaker_engine_name: str = DEFAULT_SPEAKER_ENGINE,
     speech_engine=None,
     speaker_engine=None,
@@ -93,7 +93,7 @@ def transcribe_file(
     source = Path(audio_path)
     if not source.is_file():
         raise TranscriberError(f"Could not find the file: {source}")
-    language_code = validate_language(selected, language)
+    language_code = validate_language(language)
     destination = resolve_output_path(source, None if output is None else Path(output))
     if destination.resolve() == source.resolve():
         raise TranscriberError(
@@ -127,22 +127,23 @@ def transcribe_file(
         )
     if note and not speakers_on:
         reporter.message(note)
-    terms_note = describe_for_run(known)
+    terms_note = describe_for_run(known, biasing=selected.supports_hotwords)
     if terms_note:
         reporter.message(terms_note)
 
     started = time.perf_counter()
     engine = speech_engine or build_speech_engine(
-        speech_engine_name,
+        speech_engine_name or selected.speech_engine,
         mode=selected,
         offline=offline,
     )
+    hotwords = known.hotwords_prompt() if selected.supports_hotwords else None
     try:
         speech = engine.transcribe(
             source,
             language=language_code,
             on_progress=reporter,
-            hotwords=known.hotwords_prompt(),
+            hotwords=hotwords,
         )
     finally:
         engine.close()

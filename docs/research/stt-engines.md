@@ -2,6 +2,8 @@
 
 Prepared Dec 9, 2026, for [issue #3](https://github.com/OtherMatty/transcriber-pro/issues/3) (speech-to-text engine) and [issue #4](https://github.com/OtherMatty/transcriber-pro/issues/4) (speaker-recognition package and license). Research only: nothing was installed, and nothing was timed on the owner's machines.
 
+**Later change.** On December 22, 2026, Quality moved from Whisper large-v3-turbo to NVIDIA Parakeet TDT 0.6B v3 (int8, sherpa-onnx). Fast stays small.en. The tables below are the original research. See [docs/DECISIONS.md](../DECISIONS.md#parakeet-quality).
+
 **Estimates.** The speeds below are scaled from published benchmarks on other computers. They are not timings from the owner's machines. Treat the hours and minutes as estimates until a real clip is timed.
 
 **Speaker default changed.** This research recommended Senko for speaker recognition. A decision on the same day changed the default to pyannote (community-1), because it is the most popular and the best documented. Senko stays an optional fast plug-in. See [Speaker recognition](../DECISIONS.md#speaker-recognition) in the decision log. The tables below are the research. They are not rewritten to hide the earlier recommendation.

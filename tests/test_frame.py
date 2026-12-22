@@ -24,9 +24,11 @@ from transcriber_pro.settings import DEFAULT_MODE, MODES, get_mode, validate_lan
 
 def test_quality_is_the_default_and_large_v3_is_absent():
     assert DEFAULT_MODE == "quality"
-    assert MODES["quality"].model == "large-v3-turbo"
+    assert MODES["quality"].model == "parakeet-tdt-0.6b-v3"
+    assert MODES["quality"].speech_engine == "parakeet"
     assert MODES["fast"].model == "small.en"
-    assert {mode.model for mode in MODES.values()} == {"small.en", "large-v3-turbo"}
+    assert MODES["fast"].speech_engine == "faster-whisper"
+    assert {mode.model for mode in MODES.values()} == {"small.en", "parakeet-tdt-0.6b-v3"}
     with pytest.raises(TranscriberError):
         get_mode("large-v3")
 
@@ -48,14 +50,12 @@ def test_pyav_19_metadata_arguments_are_dropped():
     assert seen["kwargs"] == {"mode": "r"}
 
 
-def test_fast_is_english_only():
-    fast = get_mode("fast")
-    assert validate_language(fast, "en") == "en"
-    assert validate_language(fast, "English") == "en"
+def test_the_app_is_english_only():
+    assert validate_language("en") == "en"
+    assert validate_language("English") == "en"
+    assert validate_language(None) == "en"
     with pytest.raises(TranscriberError):
-        validate_language(fast, "es")
-    quality = get_mode("quality")
-    assert validate_language(quality, "es") == "es"
+        validate_language("es")
 
 
 def test_windows_config_and_model_folders(monkeypatch):
@@ -170,7 +170,7 @@ def test_capability_report_names_the_hardware_and_a_verdict():
     assert "8 logical, 4 cores" in text
     assert "32.0 GB" in text
     assert "NVIDIA graphics card: no" in text
-    assert "Quality (large-v3-turbo): OK" in text
+    assert "Quality (parakeet-tdt-0.6b-v3): OK" in text
     assert "Fast (small.en): OK" in text
     assert "not built yet" not in text
 

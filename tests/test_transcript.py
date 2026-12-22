@@ -43,7 +43,7 @@ def _sample() -> Transcript:
     return Transcript(
         source_name="meeting.m4a",
         mode_label="Quality",
-        model="large-v3-turbo",
+        model="parakeet-tdt-0.6b-v3",
         language="en",
         duration_seconds=6.0,
         lines=lines,
@@ -64,7 +64,7 @@ def test_speaker_numbers_follow_who_spoke_first():
     assert "[00:00:05] Speaker 2: No one overlaps this." in text
     assert "SPEAKER_" not in text
     assert "meeting.m4a" in text
-    assert "Quality (large-v3-turbo)" in text
+    assert "Quality (parakeet-tdt-0.6b-v3)" in text
     assert "C:\\Users" not in text
 
 
@@ -158,7 +158,7 @@ def test_a_gap_gets_the_nearest_speaker():
         Transcript(
             source_name="talk.m4a",
             mode_label="Quality",
-            model="large-v3-turbo",
+            model="parakeet-tdt-0.6b-v3",
             language="en",
             duration_seconds=220.0,
             lines=lines,
@@ -228,7 +228,7 @@ def _named(labels_and_lines: list[tuple[str, str, str]]) -> str:
         Transcript(
             source_name="meeting.m4a",
             mode_label="Quality",
-            model="large-v3-turbo",
+            model="parakeet-tdt-0.6b-v3",
             language="en",
             duration_seconds=6.0,
             lines=lines,
@@ -253,7 +253,7 @@ def test_rename_rewrites_labels_and_leaves_spoken_words():
     assert "[00:00:01] Jordan: I heard Speaker 1." in renamed
     assert "Speaker 2" not in renamed
     assert "Source: meeting.m4a" in renamed
-    assert "Quality (large-v3-turbo)" in renamed
+    assert "Quality (parakeet-tdt-0.6b-v3)" in renamed
     # A second rename still parses, so the saved names can be changed again.
     again = rename_transcript_text(renamed, {"Alex Rivera": "Pat"})
     assert "[00:00:00] Pat: Hello there." in again

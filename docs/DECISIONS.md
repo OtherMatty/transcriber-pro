@@ -4,6 +4,20 @@ Newest entries are at the top. Each entry records the date, what was decided, wh
 
 The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. One Fast run has since been timed on the owner's laptop. See [Capability verdicts on the command line](#capability-verdicts).
 
+<a id="parakeet-quality"></a>
+
+## 2026-12-22 — English only, and Parakeet as Quality
+
+**Decision:** The app transcribes English only. The `--language` switch is gone. Fast still passes `language="en"` to faster-whisper `small.en`. Quality is now NVIDIA Parakeet TDT 0.6B v3, int8, through sherpa-onnx, behind the same speech-engine slot. Fast stays faster-whisper. Voice-activity detection stays on for Fast. There is no `--no-vad` switch. The guiding metrics for this change are precision, reliability, and simplicity.
+
+The public int8 package is `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`. The four required files are `encoder.int8.onnx` (653,312,901 bytes), `decoder.int8.onnx` (11,845,274 bytes), `joiner.int8.onnx` (6,355,277 bytes), and `tokens.txt` (93,939 bytes). Together they are 671,607,391 bytes. The weights are CC-BY-4.0. sherpa-onnx itself is Apache-2.0. PyPI package `sherpa-onnx` 2.0.4 publishes `sherpa_onnx-2.0.4-cp312-cp312-win_amd64.whl`, so Windows 11 with Python 3.12.10 can install with `python -m pip install -e .` and does not need C++ build tools.
+
+Long recordings are decoded to 16 kHz mono, split at pauses into chunks of about 20 to 30 seconds, and transcribed one chunk at a time. Quiet speech is kept. Word times are rebuilt from SentencePiece tokens and shifted by each chunk's start, so speaker labels and `rename` work the same way as Fast. Known-terms corrections still run after the lines are built. Quality does not claim engine-side biasing. The Parakeet recognizer is released before speaker recognition starts. `--offline` reads the cached files and does not use the network.
+
+**Why:** Meeting audio is the job. Published tests put Parakeet ahead of Whisper on that kind of recording, and a second plug-in was already the plan once the first engine worked. English-only keeps the command line smaller. Testing showed the silence filter should stay on.
+
+**More:** [Speech-to-text engine](#speech-to-text). The libraries and licenses are in [README.md](../README.md#libraries).
+
 <a id="known-terms"></a>
 
 ## 2026-12-16 — Known terms stay in the user folder
