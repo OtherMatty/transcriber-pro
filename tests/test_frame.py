@@ -19,16 +19,19 @@ from transcriber_pro.config import read_hf_token
 from transcriber_pro.errors import TranscriberError, public_error
 from transcriber_pro.paths import config_path, model_cache_dir
 from transcriber_pro.runtime import prepare_runtime
-from transcriber_pro.settings import DEFAULT_MODE, MODES, get_mode, validate_language
+from transcriber_pro.settings import DEFAULT_MODE, DOWNLOAD_HINTS, ENGLISH, MODES, english_language, get_mode
 
 
 def test_quality_is_the_default_and_large_v3_is_absent():
     assert DEFAULT_MODE == "quality"
-    assert MODES["quality"].model == "large-v3-turbo"
+    assert MODES["quality"].model == "distil-large-v3.5"
     assert MODES["fast"].model == "small.en"
-    assert {mode.model for mode in MODES.values()} == {"small.en", "large-v3-turbo"}
+    assert {mode.model for mode in MODES.values()} == {"small.en", "distil-large-v3.5"}
+    assert DOWNLOAD_HINTS["distil-large-v3.5"] == "about 1.5 GB"
     with pytest.raises(TranscriberError):
         get_mode("large-v3")
+    with pytest.raises(TranscriberError):
+        get_mode("large-v3-turbo")
 
 
 def test_pyav_19_metadata_arguments_are_dropped():
@@ -48,14 +51,18 @@ def test_pyav_19_metadata_arguments_are_dropped():
     assert seen["kwargs"] == {"mode": "r"}
 
 
-def test_fast_is_english_only():
-    fast = get_mode("fast")
-    assert validate_language(fast, "en") == "en"
-    assert validate_language(fast, "English") == "en"
-    with pytest.raises(TranscriberError):
-        validate_language(fast, "es")
-    quality = get_mode("quality")
-    assert validate_language(quality, "es") == "es"
+def test_both_modes_are_english_only():
+    assert ENGLISH == "en"
+    assert english_language() == "en"
+    assert "English" in MODES["quality"].summary
+    assert "English" in MODES["fast"].summary
+
+
+def test_quality_model_repo_is_the_ctranslate2_checkpoint():
+    from transcriber_pro.engines.faster_whisper_engine import _REPOS
+
+    assert _REPOS["distil-large-v3.5"] == "distil-whisper/distil-large-v3.5-ct2"
+    assert "large-v3-turbo" not in _REPOS
 
 
 def test_windows_config_and_model_folders(monkeypatch):
@@ -170,7 +177,7 @@ def test_capability_report_names_the_hardware_and_a_verdict():
     assert "8 logical, 4 cores" in text
     assert "32.0 GB" in text
     assert "NVIDIA graphics card: no" in text
-    assert "Quality (large-v3-turbo): OK" in text
+    assert "Quality (distil-large-v3.5): OK" in text
     assert "Fast (small.en): OK" in text
     assert "not built yet" not in text
 

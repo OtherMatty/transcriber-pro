@@ -28,8 +28,9 @@ from transcriber_pro.settings import (
     DEFAULT_MODE,
     DEFAULT_SPEAKER_ENGINE,
     DEFAULT_SPEECH_ENGINE,
+    VAD_FILTER,
+    english_language,
     get_mode,
-    validate_language,
 )
 from transcriber_pro.transcript import (
     TimedWord,
@@ -77,9 +78,9 @@ def transcribe_file(
     *,
     mode: str = DEFAULT_MODE,
     output: Path | str | None = None,
-    language: str = "en",
     speakers: bool | None = None,
     offline: bool = False,
+    vad_filter: bool = VAD_FILTER,
     speech_engine_name: str = DEFAULT_SPEECH_ENGINE,
     speaker_engine_name: str = DEFAULT_SPEAKER_ENGINE,
     speech_engine=None,
@@ -93,7 +94,7 @@ def transcribe_file(
     source = Path(audio_path)
     if not source.is_file():
         raise TranscriberError(f"Could not find the file: {source}")
-    language_code = validate_language(selected, language)
+    language_code = english_language()
     destination = resolve_output_path(source, None if output is None else Path(output))
     if destination.resolve() == source.resolve():
         raise TranscriberError(
@@ -120,6 +121,11 @@ def transcribe_file(
         f"{'Offline: the network will not be used.' if offline else 'A first run may download the model.'}"
     )
     reporter.message(f"File: {source.name}")
+    reporter.message("Language: English.")
+    if not vad_filter:
+        reporter.message(
+            "Silence filter is off (--no-vad). Pauses stay in the recording for this run."
+        )
     suffix = source.suffix.lower()
     if suffix not in AUDIO_SUFFIXES:
         reporter.message(
@@ -143,6 +149,7 @@ def transcribe_file(
             language=language_code,
             on_progress=reporter,
             hotwords=known.hotwords_prompt(),
+            vad_filter=vad_filter,
         )
     finally:
         engine.close()

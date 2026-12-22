@@ -1,7 +1,8 @@
 """Mode, device, and model names. Changing speed is a setting, not a code change.
 
-large-v3 is intentionally absent. It is slower, uses much more memory, and
-one published test saw it write words that were not spoken.
+Both modes are English only. large-v3 is intentionally absent. It is slower,
+uses much more memory, and one published test saw it write words that were
+not spoken.
 """
 
 from __future__ import annotations
@@ -39,10 +40,18 @@ DEFAULT_SPEAKER_ENGINE = "pyannote"
 PYANNOTE_MODEL = "pyannote/speaker-diarization-community-1"
 
 # Shown before a first-time download. Disk size, not RAM.
+# distil-large-v3.5 weights are 1,512,927,867 bytes (about 1.5 GB), plus the
+# tokenizer and vocabulary files in the same download.
 DOWNLOAD_HINTS = {
     "small.en": "about 484 MB",
-    "large-v3-turbo": "about 1.6 GB",
+    "distil-large-v3.5": "about 1.5 GB",
 }
+
+# Transcription is English only. Both speech models are English models.
+# faster-whisper accepts language="en" for small.en without a warning.
+# distil-large-v3.5 keeps language tokens in its CTranslate2 config, so
+# language="en" skips detection and matches the model card.
+ENGLISH = "en"
 
 AUDIO_SUFFIXES = {
     ".wav",
@@ -75,8 +84,8 @@ MODES: dict[str, Mode] = {
     "quality": Mode(
         name="quality",
         label="Quality",
-        model="large-v3-turbo",
-        summary="Better transcript. Slower. This is the default.",
+        model="distil-large-v3.5",
+        summary="English only. Better transcript. Slower. This is the default.",
     ),
     "fast": Mode(
         name="fast",
@@ -101,17 +110,9 @@ def get_mode(name: str) -> Mode:
     return mode
 
 
-def validate_language(mode: Mode, language: str) -> str:
-    """Return a language code the chosen model can use."""
-    code = (language or "en").strip().lower()
-    if code in {"english", "en-us", "en-gb"}:
-        code = "en"
-    if mode.name == "fast" and code != "en":
-        raise TranscriberError(
-            "Fast uses the English-only model small.en. "
-            "For another language, run again with --mode quality."
-        )
-    return code
+def english_language() -> str:
+    """Language code passed to the speech engine. This app is English only."""
+    return ENGLISH
 
 
 def cpu_thread_count() -> int:

@@ -12,7 +12,7 @@ Styled Word export has moved out of v0.1. It is the next step, v0.2. Speaker nam
 
 Drop in one recording. Get a transcript with Speaker 1 / Speaker 2 that can be renamed, saved as a plain text file, fully offline.
 
-**Quality** is the default (Whisper large-v3-turbo). **Fast** uses Whisper small.en. Both run through faster-whisper on the CPU. Speakers use pyannote (community-1). The command line picks the mode with `--mode`. A page with a toggle is later.
+**Quality** is the default (English distil-large-v3.5). **Fast** uses Whisper small.en. Both run through faster-whisper on the CPU, and both are English only. Speakers use pyannote (community-1). The command line picks the mode with `--mode`. A page with a toggle is later.
 
 `transcriber-pro capability` prints a verdict for each mode (OK, slow, or won't fit) and a rough time for a 5-minute recording. `transcribe` stops when a mode will not fit, unless `--force` is set. A slow verdict prints a warning and continues. The later GUI greys out a mode from these same verdicts.
 

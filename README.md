@@ -4,6 +4,20 @@ A fully local, offline desktop app that turns a recording into a transcript on y
 
 **Status: command-line prototype.** One local file can become a text transcript on your computer. The browser page is not built yet, and there is no installer yet. Windows setup, written for a first install: [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md).
 
+## What it can do
+
+The app is English only. Commands you can run today:
+
+- `transcriber-pro transcribe` turns one local recording into a text file. Quality is the default. Fast is `--mode fast`.
+- `--out` writes the text file to a path or folder you choose.
+- `--offline` runs with no network, after the models are already on the computer.
+- `--speakers` requires speaker labels. `--no-speakers` writes the words only.
+- `--force` runs a mode even if the capability check says it will not fit.
+- `--no-vad` turns off the silence filter, so a run can be compared with the default, which skips silence.
+- `transcriber-pro rename` changes Speaker 1, Speaker 2, and so on in a saved text file.
+- `transcriber-pro terms` keeps a local list of words and names the transcriber usually gets wrong.
+- `transcriber-pro capability` shows whether Quality and Fast will run on this computer.
+
 ## Why
 
 1. A useful private transcription tool.
@@ -78,7 +92,7 @@ Decisions so far are in [docs/DECISIONS.md](docs/DECISIONS.md). The engine compa
 **Decided:**
 
 - **App shape.** v0.1 is a local browser-style page. It stays on this computer. Full desktop app conventions can wait.
-- **Speech-to-text.** faster-whisper, on the CPU, with no account. Quality uses large-v3-turbo and is the default. Fast uses small.en.
+- **Speech-to-text.** faster-whisper, on the CPU, with no account. The app is English only. Quality uses distil-large-v3.5 and is the default. Fast uses small.en.
 - **Speaker recognition.** pyannote (community-1) is the default. Senko is an optional faster plug-in.
 - **v0.1 file.** A plain text file in a folder the user chooses. A styled Word file is v0.2.
 - **First launch.** `transcriber-pro capability` shows what this computer can run, with a verdict and a rough time.
@@ -108,7 +122,7 @@ transcriber-pro transcribe path/to/recording.m4a --mode fast
 transcriber-pro rename path/to/recording.txt --name "Speaker 1=Alex" --name "Speaker 2=Jordan"
 ```
 
-On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode fast` to use Quality, which is the default. `capability` prints OK, slow, or won't fit for Quality and Fast, with a rough time for a 5-minute recording. If the chosen mode will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. After the text file exists, read it so you know which voice is Speaker 1, then run `rename`. Repeat `--name` for each speaker. The command updates that file. Add `--out` and a file path, or an existing folder, to write a copy instead. Words and names the transcriber usually gets wrong are kept in a list on this computer. The commands are under [Known terms](#known-terms). The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
+On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode fast` to use Quality, which is the default. Both modes transcribe English. `capability` prints OK, slow, or won't fit for Quality and Fast, with a rough time for a 5-minute recording. If the chosen mode will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. Silence is skipped by default. Add `--no-vad` to keep pauses, for a comparison run. After the text file exists, read it so you know which voice is Speaker 1, then run `rename`. Repeat `--name` for each speaker. The command updates that file. Add `--out` and a file path, or an existing folder, to write a copy instead. Words and names the transcriber usually gets wrong are kept in a list on this computer. The commands are under [Known terms](#known-terms). The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
 
 ## Known terms
 
@@ -190,7 +204,7 @@ The app's own code is MIT, same as [LICENSE](LICENSE). These are the pieces it i
 | torchaudio | BSD-2-Clause | Audio helpers used with PyTorch |
 | torchcodec | BSD-3-Clause | Reads audio for speaker recognition. Needs ffmpeg on the computer |
 | pyannoteai-sdk | MIT | Installed because pyannote.audio depends on it. This app does not call it and does not upload audio |
-| Whisper weights `small.en` and `large-v3-turbo` | MIT | Speech models, downloaded on first use |
+| Whisper weights `small.en` and `distil-large-v3.5` | MIT | Speech models, downloaded on first use |
 | pyannote `speaker-diarization-community-1` | CC-BY-4.0, gated | Speaker model, downloaded on first use after you accept the terms |
 
 Sharing the app with other people is still a separate check, because of the gated speaker model. See [docs/DECISIONS.md](docs/DECISIONS.md#speaker-recognition).

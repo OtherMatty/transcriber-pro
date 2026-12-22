@@ -77,7 +77,9 @@ _ALLOW = [
 # Used if the installed faster-whisper does not expose its model table.
 _REPOS = {
     "small.en": "Systran/faster-whisper-small.en",
-    "large-v3-turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+    # Built into faster-whisper 1.2.0 and later as distil-large-v3.5.
+    # Older 1.1.x releases in the allowed range need this Hugging Face id.
+    "distil-large-v3.5": "distil-whisper/distil-large-v3.5-ct2",
 }
 
 
@@ -96,23 +98,28 @@ class FasterWhisperEngine:
         language: str,
         on_progress: ProgressReporter | None = None,
         hotwords: str | None = None,
+        vad_filter: bool = VAD_FILTER,
     ) -> SpeechResult:
         model = self._load(on_progress)
         say(on_progress, "Transcribing. Progress is how much of the recording is done.")
+        transcribe_kwargs = {
+            "language": language,
+            "beam_size": BEAM_SIZE,
+            "vad_filter": vad_filter,
+            "condition_on_previous_text": CONDITION_ON_PREVIOUS_TEXT,
+            "compression_ratio_threshold": COMPRESSION_RATIO_THRESHOLD,
+            "log_prob_threshold": LOG_PROB_THRESHOLD,
+            "no_speech_threshold": NO_SPEECH_THRESHOLD,
+            "word_timestamps": WORD_TIMESTAMPS,
+            "log_progress": False,
+        }
+        if vad_filter:
+            transcribe_kwargs["vad_parameters"] = VAD_PARAMETERS
+        transcribe_kwargs.update(transcription_hints(hotwords))
         try:
             segments_iter, info = model.transcribe(
                 str(audio_path),
-                language=language,
-                beam_size=BEAM_SIZE,
-                vad_filter=VAD_FILTER,
-                vad_parameters=VAD_PARAMETERS,
-                condition_on_previous_text=CONDITION_ON_PREVIOUS_TEXT,
-                compression_ratio_threshold=COMPRESSION_RATIO_THRESHOLD,
-                log_prob_threshold=LOG_PROB_THRESHOLD,
-                no_speech_threshold=NO_SPEECH_THRESHOLD,
-                word_timestamps=WORD_TIMESTAMPS,
-                log_progress=False,
-                **transcription_hints(hotwords),
+                **transcribe_kwargs,
             )
         except Exception as exc:
             raise TranscriberError(

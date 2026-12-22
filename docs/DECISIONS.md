@@ -4,6 +4,18 @@ Newest entries are at the top. Each entry records the date, what was decided, wh
 
 The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. One Fast run has since been timed on the owner's laptop. See [Capability verdicts on the command line](#capability-verdicts).
 
+<a id="english-only"></a>
+
+## 2026-12-22 — English only, Quality moves to distil-large-v3.5, and --no-vad
+
+**Decision:** Transcriber Pro is strictly English-only. The `--language` switch is gone. Quality no longer uses multilingual `large-v3-turbo`. Quality now uses English `distil-large-v3.5`. Fast stays `small.en`. Both modes pass `language="en"` to faster-whisper. The silence filter stays on by default. `transcriber-pro transcribe --no-vad` turns it off so a run can be compared when a sentence may have been dropped. NVIDIA Parakeet stays a later engine, and only if this Quality model is not enough.
+
+The faster-whisper name `distil-large-v3.5` maps to the CTranslate2 repository `distil-whisper/distil-large-v3.5-ct2`. That repository is public, MIT-licensed, and English. It contains `model.bin`, `config.json`, `preprocessor_config.json`, `tokenizer.json`, and `vocabulary.json`. The weights file is 1,512,927,867 bytes, about 1.5 GB. The download hint and the Windows setup notes use that size. Published peak memory is about 2.1 GB. The capability check still asks for 3 GB free for Quality, which sits above that peak.
+
+**Why:** Precision, reliability, and simplicity. The recordings this app is for are English. A language switch and a multilingual Quality model added choices the app does not need. Distil-large-v3.5 is the English Quality model for this test. `--no-vad` is there so a dropped sentence can be checked against a run that keeps pauses.
+
+**More:** [Speech-to-text engine](#speech-to-text). The command list is in [README.md](../README.md#what-it-can-do).
+
 <a id="known-terms"></a>
 
 ## 2026-12-16 — Known terms stay in the user folder

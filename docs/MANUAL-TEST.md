@@ -17,7 +17,7 @@ Use this after the app is installed. First-time Windows install is [SETUP-WINDOW
    transcriber-pro transcribe C:\Users\YOURNAME\Desktop\test.m4a
    ```
 
-   The new text file should say `Mode: Quality (large-v3-turbo)`.
+   The new text file should say `Mode: Quality (distil-large-v3.5)`.
 5. If you saved a Hugging Face token (setup guide, speaker section), run the same command again and look for `Speaker 1:` lines. If you have no token, the window says speaker labels are off and the text file still has the words.
 6. Offline check, after a model has downloaded once:
 

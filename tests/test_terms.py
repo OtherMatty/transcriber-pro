@@ -393,7 +393,7 @@ def test_transcribe_biases_hotwords_and_marks_whole_word_fixes(tmp_path):
             self.hotwords = None
             self.calls = 0
 
-        def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None):
+        def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None, vad_filter=True):
             self.calls += 1
             self.hotwords = hotwords
             return SpeechResult(
@@ -480,7 +480,7 @@ def test_a_fresh_template_does_not_change_ordinary_or_example_words(tmp_path):
         def __init__(self) -> None:
             self.hotwords = "unset"
 
-        def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None):
+        def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None, vad_filter=True):
             self.hotwords = hotwords
             return SpeechResult(
                 segments=[SpeechSegment(0.0, 1.0, "Max went to the maximum.")],
@@ -518,7 +518,7 @@ def test_a_bad_format_stops_before_transcription_and_keeps_the_file(tmp_path):
         def __init__(self) -> None:
             self.calls = 0
 
-        def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None):
+        def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None, vad_filter=True):
             self.calls += 1
             raise AssertionError("transcription should not start")
 

@@ -25,7 +25,9 @@ class Speech:
     def __init__(self, state):
         self.state = state
 
-    def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None):
+    def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None, vad_filter=True):
+        self.state["language"] = language
+        self.state["vad_filter"] = vad_filter
         return SpeechResult(
             segments=[
                 SpeechSegment(0.0, 1.5, "Hello from the test."),
@@ -141,7 +143,7 @@ def test_speakers_are_numbered_and_the_token_is_not_written(tmp_path):
     assert TOKEN not in text
     assert TOKEN not in buffer.getvalue()
     assert result.transcript.speakers[0].engine_id == "SPEAKER_01"
-    assert "Quality (large-v3-turbo)" in text
+    assert "Quality (distil-large-v3.5)" in text
     assert "Source: clip.wav" in text
 
 
@@ -183,6 +185,57 @@ def test_missing_file_is_a_user_error(tmp_path, capsys):
     assert "Could not find the file" in capsys.readouterr().err
 
 
+def test_language_flag_is_gone_and_help_is_english_only(tmp_path, capsys):
+    audio = str(tmp_path / "talk.wav")
+    with pytest.raises(SystemExit) as caught:
+        main(["transcribe", audio, "--language", "en"])
+    assert caught.value.code == 2
+    err = capsys.readouterr().err
+    assert "--language" in err
+    with pytest.raises(SystemExit) as help_exit:
+        main(["transcribe", "--help"])
+    assert help_exit.value.code == 0
+    help_text = capsys.readouterr().out
+    assert "--language" not in help_text
+    assert "--no-vad" in help_text
+    assert "distil-large-v3.5" in help_text
+    assert "large-v3-turbo" not in help_text
+
+
+def test_default_run_keeps_the_silence_filter_on(tmp_path):
+    state: dict = {}
+    buffer = io.StringIO()
+    transcribe_file(
+        _audio(tmp_path),
+        mode="fast",
+        speakers=False,
+        speech_engine=Speech(state),
+        progress=ProgressReporter(stream=buffer),
+    )
+    assert state["language"] == "en"
+    assert state["vad_filter"] is True
+    assert "--no-vad" not in buffer.getvalue()
+    assert "Language: English." in buffer.getvalue()
+
+
+def test_no_vad_turns_the_silence_filter_off_and_says_so(tmp_path):
+    state: dict = {}
+    buffer = io.StringIO()
+    transcribe_file(
+        _audio(tmp_path),
+        mode="quality",
+        speakers=False,
+        vad_filter=False,
+        speech_engine=Speech(state),
+        progress=ProgressReporter(stream=buffer),
+    )
+    assert state["language"] == "en"
+    assert state["vad_filter"] is False
+    text = buffer.getvalue()
+    assert "Silence filter is off (--no-vad)." in text
+    assert "Quality (distil-large-v3.5)" in text
+
+
 def test_cli_defaults_to_quality_and_can_switch_to_fast(monkeypatch, tmp_path):
     seen = {}
 
@@ -196,10 +249,15 @@ def test_cli_defaults_to_quality_and_can_switch_to_fast(monkeypatch, tmp_path):
     assert seen["mode"] == "quality"
     assert seen["speakers"] is None
     assert seen["offline"] is False
+    assert seen["vad_filter"] is True
+    assert "language" not in seen
     assert main(["transcribe", str(audio), "--mode", "fast", "--no-speakers", "--offline"]) == 0
     assert seen["mode"] == "fast"
     assert seen["speakers"] is False
     assert seen["offline"] is True
+    assert seen["vad_filter"] is True
+    assert main(["transcribe", str(audio), "--no-vad"]) == 0
+    assert seen["vad_filter"] is False
 
 
 def test_verbose_after_the_command_is_accepted(monkeypatch, tmp_path):
@@ -216,7 +274,7 @@ def test_capability_command_prints_verdicts(capsys):
     code = main(["capability"])
     assert code == 0
     out = capsys.readouterr().out
-    assert "Quality (large-v3-turbo)" in out
+    assert "Quality (distil-large-v3.5)" in out
     assert "Fast (small.en)" in out
     assert "OK" in out or "slow" in out or "won't fit" in out
 
