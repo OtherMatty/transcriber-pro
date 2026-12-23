@@ -77,7 +77,7 @@ _ALLOW = [
 # Used if the installed faster-whisper does not expose its model table.
 _REPOS = {
     "small.en": "Systran/faster-whisper-small.en",
-    "large-v3-turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+    "medium.en": "Systran/faster-whisper-medium.en",
 }
 
 

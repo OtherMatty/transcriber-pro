@@ -48,8 +48,8 @@ QUALITY_VS_FAST_HIGH = 5
 # This build never uses the card. 1 means a GPU does not shorten the estimate.
 NVIDIA_GPU_TIME_FACTOR = 1
 
-# Published peaks, rounded up: small.en about 1.3 GB, large-v3-turbo about 2.8 GB.
-# See docs/research/stt-engines.md, memory note in section 5.
+# Published peaks, rounded up: small.en about 1.3 GB, medium.en about 3.0 GB.
+# See docs/research/stt-engines.md. Quality now uses medium.en.
 FAST_MIN_FREE_BYTES = int(1.5 * _GIB)
 QUALITY_MIN_FREE_BYTES = 3 * _GIB
 FAST_MIN_TOTAL_BYTES = 2 * _GIB

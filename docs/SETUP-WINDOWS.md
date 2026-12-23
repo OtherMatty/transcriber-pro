@@ -6,7 +6,7 @@ Transcriber Pro turns one audio or video file on your computer into a text file.
 
 **What was checked.** On 14 December 2026 the owner ran this setup on his Windows 11 laptop (HP EliteBook, Intel Core i7-8665U, 4 cores and 8 threads, 32 GB of memory, no NVIDIA graphics card). Install, `transcriber-pro --help`, `transcriber-pro capability`, Fast, and Quality all worked. Python was 3.12.10. PyTorch was the CPU build. ffmpeg was 9.1, the shared build, installed with `winget` as `Gyan.FFmpeg.Shared`. The same install commands were also run on Linux. Steps that the laptop test did not cover are marked **Unverified on Windows.**
 
-You need about 10 GB of free disk space. Quality's speech model is about 1.6 GB. Fast's is about 484 MB. The speaker-recognition libraries took about 1.6 GB of disk on Linux.
+You need about 10 GB of free disk space. Quality's speech model is about 1.5 GB. Fast's is about 484 MB. The speaker-recognition libraries took about 1.6 GB of disk on Linux.
 
 ## 1. Install Python 3.12.10
 
@@ -232,9 +232,9 @@ transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a"
 
 You can also write `--mode quality`. It is the same choice.
 
-The first Quality run downloads `large-v3-turbo`, about 1.6 GB. A short clip still has to load that model, which can take a minute before the percentage starts moving. The window prints a line while it loads, and another line if loading goes on.
+The first Quality run downloads `medium.en`, about 1.5 GB. A short clip still has to load that model, which can take a minute before the percentage starts moving. The window prints a line while it loads, and another line if loading goes on.
 
-The text file is overwritten with the Quality transcript. The top line of the body says `Mode: Quality (large-v3-turbo)`.
+The text file is overwritten with the Quality transcript. The top line of the body says `Mode: Quality (medium.en)`.
 
 For a real meeting, Quality on this kind of laptop can take several hours for two hours of audio. The percentage lines are how you tell it is still working. A two-hour file is the wrong first test. Use the short clip first.
 
@@ -255,11 +255,11 @@ You do not need to open the files inside. Do not delete the folder if you want l
 | What | About how big | When it downloads |
 | --- | --- | --- |
 | Fast speech model, `small.en` | about 484 MB | First Fast run |
-| Quality speech model, `large-v3-turbo` | about 1.6 GB | First Quality run |
+| Quality speech model, `medium.en` | about 1.5 GB | First Quality run |
 | Speaker model, pyannote community-1 | about 40 MB | First run that has a token |
 | Speaker libraries (PyTorch and related) | about 1.6 GB installed | The install in step 9 |
 
-On Linux, with this code, the Fast weights file was 483,545,366 bytes (about 484 MB) and the Quality weights file was 1,617,884,929 bytes (about 1.6 GB). The Windows folder size was not measured on a Windows PC. **Unverified on Windows.**
+On Linux, with earlier code, the Fast weights file was 483,545,366 bytes (about 484 MB). The Quality weights file for `medium.en` is 1,527,904,330 bytes (about 1.5 GB). The Windows folder size was not measured on a Windows PC. **Unverified on Windows.**
 
 ## 15. Speaker labels (optional)
 

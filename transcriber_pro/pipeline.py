@@ -28,8 +28,8 @@ from transcriber_pro.settings import (
     DEFAULT_MODE,
     DEFAULT_SPEAKER_ENGINE,
     DEFAULT_SPEECH_ENGINE,
+    english_language,
     get_mode,
-    validate_language,
 )
 from transcriber_pro.transcript import (
     TimedWord,
@@ -77,7 +77,6 @@ def transcribe_file(
     *,
     mode: str = DEFAULT_MODE,
     output: Path | str | None = None,
-    language: str = "en",
     speakers: bool | None = None,
     offline: bool = False,
     speech_engine_name: str = DEFAULT_SPEECH_ENGINE,
@@ -93,7 +92,7 @@ def transcribe_file(
     source = Path(audio_path)
     if not source.is_file():
         raise TranscriberError(f"Could not find the file: {source}")
-    language_code = validate_language(selected, language)
+    language_code = english_language()
     destination = resolve_output_path(source, None if output is None else Path(output))
     if destination.resolve() == source.resolve():
         raise TranscriberError(

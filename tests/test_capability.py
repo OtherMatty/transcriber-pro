@@ -82,14 +82,14 @@ def test_reference_laptop_is_ok_for_both_modes():
     quality, fast = assess_modes(_facts())
     assert (quality.verdict, fast.verdict) == (VERDICT_OK, VERDICT_OK)
     assert quality.reason == "" and fast.reason == ""
-    assert quality.model == "large-v3-turbo"
+    assert quality.model == "medium.en"
     assert fast.model == "small.en"
     # 5:00 * (2:46 / 5:44) = 300 * 166 / 344 = 144.77, rounded to 145 seconds.
     assert fast.seconds_low == fast.seconds_high == 145
     assert quality.seconds_low == 145 * QUALITY_VS_FAST_LOW
     assert quality.seconds_high == 145 * QUALITY_VS_FAST_HIGH
     text = format_machine_report(_facts())
-    assert "Quality (large-v3-turbo): OK" in text
+    assert "Quality (medium.en): OK" in text
     assert "Fast (small.en): OK" in text
     assert "About 2 minutes 25 seconds" in text
     assert "About 7 minutes 15 seconds to 12 minutes 5 seconds" in text

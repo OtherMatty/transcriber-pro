@@ -4,6 +4,16 @@ A fully local, offline desktop app that turns a recording into a transcript on y
 
 **Status: command-line prototype.** One local file can become a text transcript on your computer. The browser page is not built yet, and there is no installer yet. Windows setup, written for a first install: [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md).
 
+## What it can do
+
+Transcriber Pro is English only. It runs on this computer.
+
+- Transcribe one local recording to a text file. Fast uses Whisper `small.en`. Quality uses Whisper `medium.en` and is the default.
+- Separate speakers as Speaker 1, Speaker 2, and so on, then rename those labels in the saved file.
+- Keep a local known-terms list for names and mishearings the transcriber usually gets wrong.
+- Write the text file next to the recording, or to a path or folder you choose with `--out`.
+- Work offline. After the models are on the computer, a later run can use `--offline` and needs no network.
+
 ## Why
 
 1. A useful private transcription tool.
@@ -78,7 +88,7 @@ Decisions so far are in [docs/DECISIONS.md](docs/DECISIONS.md). The engine compa
 **Decided:**
 
 - **App shape.** v0.1 is a local browser-style page. It stays on this computer. Full desktop app conventions can wait.
-- **Speech-to-text.** faster-whisper, on the CPU, with no account. Quality uses large-v3-turbo and is the default. Fast uses small.en.
+- **Speech-to-text.** faster-whisper, on the CPU, with no account. The app is English only. Quality uses medium.en and is the default. Fast uses small.en.
 - **Speaker recognition.** pyannote (community-1) is the default. Senko is an optional faster plug-in.
 - **v0.1 file.** A plain text file in a folder the user chooses. A styled Word file is v0.2.
 - **First launch.** `transcriber-pro capability` shows what this computer can run, with a verdict and a rough time.
@@ -190,7 +200,7 @@ The app's own code is MIT, same as [LICENSE](LICENSE). These are the pieces it i
 | torchaudio | BSD-2-Clause | Audio helpers used with PyTorch |
 | torchcodec | BSD-3-Clause | Reads audio for speaker recognition. Needs ffmpeg on the computer |
 | pyannoteai-sdk | MIT | Installed because pyannote.audio depends on it. This app does not call it and does not upload audio |
-| Whisper weights `small.en` and `large-v3-turbo` | MIT | Speech models, downloaded on first use |
+| Whisper weights `small.en` and `medium.en` | MIT | Speech models, downloaded on first use |
 | pyannote `speaker-diarization-community-1` | CC-BY-4.0, gated | Speaker model, downloaded on first use after you accept the terms |
 
 Sharing the app with other people is still a separate check, because of the gated speaker model. See [docs/DECISIONS.md](docs/DECISIONS.md#speaker-recognition).

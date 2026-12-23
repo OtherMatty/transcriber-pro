@@ -141,7 +141,7 @@ def test_speakers_are_numbered_and_the_token_is_not_written(tmp_path):
     assert TOKEN not in text
     assert TOKEN not in buffer.getvalue()
     assert result.transcript.speakers[0].engine_id == "SPEAKER_01"
-    assert "Quality (large-v3-turbo)" in text
+    assert "Quality (medium.en)" in text
     assert "Source: clip.wav" in text
 
 
@@ -212,11 +212,25 @@ def test_verbose_after_the_command_is_accepted(monkeypatch, tmp_path):
     assert caught.value.code == 0
 
 
+def test_transcribe_help_is_english_only_and_keeps_vad(capsys):
+    with pytest.raises(SystemExit) as caught:
+        main(["transcribe", "--help"])
+    assert caught.value.code == 0
+    help_text = capsys.readouterr().out
+    assert "--language" not in help_text
+    assert "--no-vad" not in help_text
+    assert "medium.en" in help_text
+    assert "small.en" in help_text
+    with pytest.raises(SystemExit) as rejected:
+        main(["transcribe", "clip.wav", "--language", "es"])
+    assert rejected.value.code == 2
+
+
 def test_capability_command_prints_verdicts(capsys):
     code = main(["capability"])
     assert code == 0
     out = capsys.readouterr().out
-    assert "Quality (large-v3-turbo)" in out
+    assert "Quality (medium.en)" in out
     assert "Fast (small.en)" in out
     assert "OK" in out or "slow" in out or "won't fit" in out
 

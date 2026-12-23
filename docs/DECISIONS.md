@@ -4,6 +4,20 @@ Newest entries are at the top. Each entry records the date, what was decided, wh
 
 The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. One Fast run has since been timed on the owner's laptop. See [Capability verdicts on the command line](#capability-verdicts).
 
+<a id="english-medium-en"></a>
+
+## 2026-12-23 — English only, and Quality moves to medium.en
+
+**Decision:** Transcriber Pro is English only. The `--language` switch is gone. Both modes pass `language="en"` to faster-whisper. Fast stays `small.en`. Quality moves from multilingual `large-v3-turbo` to English `medium.en`, still through the existing faster-whisper backend, with no new dependency. Voice-activity detection stays on by default. There is no `--no-vad` switch.
+
+The faster-whisper name `medium.en` maps to the CTranslate2 repository `Systran/faster-whisper-medium.en`. That repository is public and MIT-licensed. The weights file is 1,527,904,330 bytes, about 1.5 GB. The download hint and the Windows setup notes use that size. Published peak memory is about 2.6 to 3.0 GB. The capability check still asks for 3 GB free for Quality.
+
+`distil-large-v3.5` and NVIDIA Parakeet were tried as Quality on real-world English boardroom audio. Both tested worse than Fast `small.en` on that audio. `medium.en` is the next Quality model to test, still as an add-on download on the same engine.
+
+**Why:** The recordings this app is for are English. A language switch and a multilingual Quality model added choices the app does not need. After the other Quality candidates lost to Fast on real boardroom audio, `medium.en` is the remaining English Whisper size that stays on faster-whisper and can still be downloaded on first use.
+
+**More:** [Speech-to-text engine](#speech-to-text). The feature list is in [README.md](../README.md#what-it-can-do).
+
 <a id="known-terms"></a>
 
 ## 2026-12-16 — Known terms stay in the user folder
@@ -24,9 +38,9 @@ The list is a local text file and a text replace. Nothing about it uses the netw
 
 ## 2026-12-16 — A future package ships with the Fast model
 
-**Decision:** A future packaged app ships with the small Fast model (`small.en`) included. Quality (`large-v3-turbo`), and any other model that is not in the package, downloads the first time the user needs it. That includes the speaker model when it is not bundled. Matty is fine with that first download. In that packaged app, the default mode is the highest-quality model that is installed. A fresh install ships only Fast, so it starts on Fast. Once a higher-quality model is downloaded, that becomes the default. If more than one model is installed, the user can change the default. The app stays a Python package for now, and the command line still defaults to Quality.
+**Decision:** A future packaged app ships with the small Fast model (`small.en`) included. Quality (`medium.en`), and any other model that is not in the package, downloads the first time the user needs it. That includes the speaker model when it is not bundled. Matty is fine with that first download. In that packaged app, the default mode is the highest-quality model that is installed. A fresh install ships only Fast, so it starts on Fast. Once a higher-quality model is downloaded, that becomes the default. If more than one model is installed, the user can change the default. The app stays a Python package for now, and the command line still defaults to Quality.
 
-**Why:** Fast is about 484 MB. Quality is about 1.6 GB, so the package stays smaller with Fast inside and Quality fetched later. The best model already on the computer is the one that starts selected, so a fresh install can run without waiting for a download. After Quality is on the machine, it is the default again.
+**Why:** Fast is about 484 MB. Quality is about 1.5 GB, so the package stays smaller with Fast inside and Quality fetched later. The best model already on the computer is the one that starts selected, so a fresh install can run without waiting for a download. After Quality is on the machine, it is the default again.
 
 **More:** The measured sizes are in [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md). Today's command-line default is in [Quality is the default](#default-mode). The current install is in [Python 3.12.10 and how the app is installed](#python-packaging).
 

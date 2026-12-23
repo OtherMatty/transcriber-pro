@@ -26,7 +26,7 @@ The hardware floor for the app is lower than the dev laptop's 32 GB: a 4-core la
 
 **Speech-to-text: faster-whisper** (MIT, Python, runs on the CPU with int8 compression). Use **Whisper small.en for "Fast"** and **Whisper large-v3-turbo for "Quality"**. The two are the same Whisper family and load through the same line of code with a different model name, so the toggle is a setting, not a rebuild. All of these model files are MIT and none need a Hugging Face account.
 
-This part was accepted. See [Speech-to-text engine](../DECISIONS.md#speech-to-text) and [Quality is the default](../DECISIONS.md#default-mode).
+This part was accepted. See [Speech-to-text engine](../DECISIONS.md#speech-to-text) and [Quality is the default](../DECISIONS.md#default-mode). Quality later moved to English `medium.en`. See [English only, and Quality moves to medium.en](../DECISIONS.md#english-medium-en).
 
 **Speaker recognition (diarization), as this research first recommended: Senko** (MIT). It was the best mix of accuracy and CPU speed in the comparisons found here. Its models ship inside the pip package (no Hugging Face sign-up, no gated download), and it returns a "voice fingerprint" (speaker centroid) for each speaker. That fingerprint is what the later "suggest a name for this speaker" feature needs. Keep the diarization step behind a small plug-in interface so NVIDIA Nemotron 3 Diarization or pyannote community-1 can be swapped in later if Senko mislabels speakers.
 
