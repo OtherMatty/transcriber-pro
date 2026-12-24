@@ -2,7 +2,30 @@
 
 Newest entries are at the top. Each entry records the date, what was decided, why, and where to read more.
 
-The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. One Fast run has since been timed on the owner's laptop. See [Capability verdicts on the command line](#capability-verdicts).
+The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. One Fast run has since been timed on the owner's laptop. See [Capability verdicts on the command line](#capability-verdicts). A later English boardroom check made `small.en` the default. See [English only, and small.en is the default](#english-small-en-default).
+
+<a id="english-small-en-default"></a>
+
+## 2026-12-24 — English only, and small.en is the default
+
+**Decision:** Transcriber Pro is English-only. The `--language` switch is gone, and so is the multi-language help text. Every run passes English to the speech engine. Voice-activity detection stays on by default. There is no `--no-vad` switch.
+
+`small.en` (faster-whisper, English) is the default. `transcribe <file>` with no `--mode` uses Fast (`small.en`). `--mode fast` is the same choice. `--mode quality` still runs `large-v3-turbo` as an optional secondary model. It is not recommended for English-only CPU runs. The speech and speaker plug-in slots stay as they are, so a later model or engine can be added or swapped without a rebuild. This change adds no new dependency.
+
+A 6-way calibrated real-world English boardroom check, scored as word error rate:
+
+- `small.en` (Fast): **12.1% WER** (20 insertions). Winner on precision, reliability, and simplicity. About 484 MB download.
+- `large-v3-turbo`: **16.0% WER**
+- `distil-large-v3.5` (VAD on): **18.5% WER**
+- `medium.en`: **21.0% WER** (228 deletions, worst drop rate)
+- `distil-large-v3.5` (`--no-vad`): **21.1% WER**
+- `parakeet-tdt-0.6b-v3` int8: **24.2% WER** (22.3% without fillers)
+
+Test pull requests [#21](https://github.com/OtherMatty/transcriber-pro/pull/21) (`distil-large-v3.5`), [#22](https://github.com/OtherMatty/transcriber-pro/pull/22) (`parakeet-tdt-0.6b-v3`), and [#23](https://github.com/OtherMatty/transcriber-pro/pull/23) (`medium.en`) were evaluated and superseded without merging. The plug-in architecture keeps those models, and later ones, swappable.
+
+**Why:** On this English boardroom audio, the smaller English model was more accurate than the larger models that were tried, and it is the smaller download and the shorter wait on a CPU laptop. Keeping voice-activity detection on beat turning it off. Dropping the language switch matches an English-only app.
+
+**More:** [Swappable engines](#plug-in-slots). The earlier command-line default is in [Quality is the default](#default-mode). That default is superseded here. A future packaged app is a separate decision, [A future package ships with the Fast model](#packaged-fast-model). The command line now defaults to Fast as well.
 
 <a id="known-terms"></a>
 
@@ -24,11 +47,11 @@ The list is a local text file and a text replace. Nothing about it uses the netw
 
 ## 2026-12-16 — A future package ships with the Fast model
 
-**Decision:** A future packaged app ships with the small Fast model (`small.en`) included. Quality (`large-v3-turbo`), and any other model that is not in the package, downloads the first time the user needs it. That includes the speaker model when it is not bundled. Matty is fine with that first download. In that packaged app, the default mode is the highest-quality model that is installed. A fresh install ships only Fast, so it starts on Fast. Once a higher-quality model is downloaded, that becomes the default. If more than one model is installed, the user can change the default. The app stays a Python package for now, and the command line still defaults to Quality.
+**Decision:** A future packaged app ships with the small Fast model (`small.en`) included. Quality (`large-v3-turbo`), and any other model that is not in the package, downloads the first time the user needs it. That includes the speaker model when it is not bundled. Matty is fine with that first download. In that packaged app, the default mode is the highest-quality model that is installed. A fresh install ships only Fast, so it starts on Fast. Once a higher-quality model is downloaded, that becomes the default. If more than one model is installed, the user can change the default. The app stays a Python package for now. The command-line default is now Fast (`small.en`). See [English only, and small.en is the default](#english-small-en-default).
 
 **Why:** Fast is about 484 MB. Quality is about 1.6 GB, so the package stays smaller with Fast inside and Quality fetched later. The best model already on the computer is the one that starts selected, so a fresh install can run without waiting for a download. After Quality is on the machine, it is the default again.
 
-**More:** The measured sizes are in [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md). Today's command-line default is in [Quality is the default](#default-mode). The current install is in [Python 3.12.10 and how the app is installed](#python-packaging).
+**More:** The measured sizes are in [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md). Today's command-line default is in [English only, and small.en is the default](#english-small-en-default). The current install is in [Python 3.12.10 and how the app is installed](#python-packaging).
 
 <a id="rename-speakers"></a>
 
@@ -64,7 +87,7 @@ The list is a local text file and a text replace. Nothing about it uses the netw
 
 ## 2026-12-14 — Retest passed, and the prototype is in
 
-**Decision:** The command-line prototype for issue #5 is complete. Matty merged [pull request #14](https://github.com/OtherMatty/transcriber-pro/pull/14) (merge commit b46d1f6). Quality stays the recommended default.
+**Decision:** The command-line prototype for issue #5 is complete. Matty merged [pull request #14](https://github.com/OtherMatty/transcriber-pro/pull/14) (merge commit b46d1f6). Quality stayed the recommended default at the time. The later English default is [English only, and small.en is the default](#english-small-en-default).
 
 **Why:** The four fixes were retested the same day on the owner's Windows 11 laptop, New-Sky, against a 5 minute 44 second recording with two speakers. Quality and Fast both ran. The m4a did not crash speaker recognition. The repeated phrase at the end of the speech did not come back. Every line had a speaker label. Fast started a new line when the speaker changed. Quality was clearly the more accurate transcript.
 
@@ -74,9 +97,9 @@ The list is a local text file and a text replace. Nothing about it uses the netw
 
 ## 2026-12-14 — First Windows laptop test, and four fixes
 
-**Decision:** Quality stays the recommended default. The first test on the owner's Windows 11 laptop passed: install, help, the capability command, Fast, and Quality. Four problems from that test are fixed. An m4a is decoded to 16 kHz mono in memory before speaker recognition, instead of handing the file path to pyannote. Both modes turn off carrying the previous sentence forward, keep voice-activity detection on, and drop a segment that is the same 1- to 3-word phrase repeated more than four times. A word that overlaps no speaker turn gets the nearest speaker. Words are timed, and a speaker change starts a new line. A settings file that is only a token starting with `hf_` is accepted. The recommended line is still `hf_token=hf_...`.
+**Decision:** Quality stayed the recommended default at the time. The later English default is [English only, and small.en is the default](#english-small-en-default). The first test on the owner's Windows 11 laptop passed: install, help, the capability command, Fast, and Quality. Four problems from that test are fixed. An m4a is decoded to 16 kHz mono in memory before speaker recognition, instead of handing the file path to pyannote. Both modes turn off carrying the previous sentence forward, keep voice-activity detection on, and drop a segment that is the same 1- to 3-word phrase repeated more than four times. A word that overlaps no speaker turn gets the nearest speaker. Words are timed, and a speaker change starts a new line. A settings file that is only a token starting with `hf_` is accepted. The recommended line is still `hf_token=hf_...`.
 
-**Why:** The laptop is the machine this app is for. Quality is the better transcript, and that run worked, so it stays the default the user sees. The m4a failure was a short read inside pyannote (477888 samples instead of 480000 for a 10 second chunk). A finished 16 kHz buffer does not have that gap. The repeated phrase was written after the real speech had ended. A short "Yep." landed in a gap and had no label. Fast's long segments hid a speaker change in the middle of a line. The token file was easy to save as the bare token, with no `hf_token=` in front.
+**Why:** The laptop is the machine this app is for. Quality looked like the better transcript on that first run, so it stayed the default the user saw at the time. The m4a failure was a short read inside pyannote (477888 samples instead of 480000 for a 10 second chunk). A finished 16 kHz buffer does not have that gap. The repeated phrase was written after the real speech had ended. A short "Yep." landed in a gap and had no label. Fast's long segments hid a speaker change in the middle of a line. The token file was easy to save as the bare token, with no `hf_token=` in front.
 
 **More:** [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md). Naming speakers in the app is still later. On this test the owner renamed Speaker 1 and Speaker 2 with a find-and-replace in the text file. That idea is in [docs/ROADMAP.md](ROADMAP.md).
 
@@ -84,9 +107,9 @@ The list is a local text file and a text replace. Nothing about it uses the netw
 
 ## 2026-12-13 — Build order for the first code
 
-**Decision:** Build the frame first, then prove one file end to end on Fast, then make sure Quality works. Quality stays the default the user sees. Fast is the switch. The frame is two plug-in slots (speech-to-text, then speaker recognition), and the model size is a setting. The capability check from issue #11 is a hook in this prototype: the app can read CPU count, memory, and whether an NVIDIA graphics card is present, and the transcribe path calls `check_mode_fits` so a later version can estimate time and grey out a mode. This prototype does not estimate time and does not block a mode. Senko and NVIDIA Parakeet are named as later plug-ins and are not built.
+**Decision:** Build the frame first, then prove one file end to end on Fast, then make sure Quality works. Quality was the default the user saw at the time. Fast was the switch. The later English default is [English only, and small.en is the default](#english-small-en-default). The frame is two plug-in slots (speech-to-text, then speaker recognition), and the model size is a setting. The capability check from issue #11 is a hook in this prototype: the app can read CPU count, memory, and whether an NVIDIA graphics card is present, and the transcribe path calls `check_mode_fits` so a later version can estimate time and grey out a mode. This prototype does not estimate time and does not block a mode. Senko and NVIDIA Parakeet are named as later plug-ins and are not built.
 
-**Why:** The owner's method is the one he used on cars: get it running and safe before adding power, on a chassis that can take the later torque. Fast (small.en, CPU, int8) is the safe first proof, on a short clip. Quality (large-v3-turbo) is the setting he wants selected, so it is wired and remains the default. large-v3 stays out.
+**Why:** The owner's method is the one he used on cars: get it running and safe before adding power, on a chassis that can take the later torque. Fast (small.en, CPU, int8) is the safe first proof, on a short clip. Quality (large-v3-turbo) was the setting he wanted selected at the time, so it was wired and remained the default then. large-v3 stays out.
 
 **More:** [Issue #5](https://github.com/OtherMatty/transcriber-pro/issues/5). The slots were already decided in [Swappable engines](#plug-in-slots). The check that is not built yet is [issue #11](https://github.com/OtherMatty/transcriber-pro/issues/11). Setup and the manual check are in [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md) and [docs/MANUAL-TEST.md](MANUAL-TEST.md).
 
@@ -124,7 +147,7 @@ The list is a local text file and a text replace. Nothing about it uses the netw
 
 ## 2026-12-13 — Command line first
 
-**Decision:** This prototype is a command, `transcriber-pro transcribe <file>`. Quality is the default. Fast is `--mode fast`. The text file is written next to the recording, or to the file or folder given with `--out`. The file records the recording's name, not the full folder path. The local browser-style page is still the plan for v0.1. It is not in this change.
+**Decision:** This prototype is a command, `transcriber-pro transcribe <file>`. Quality was the default at the time. Fast was `--mode fast`. The later English default is [English only, and small.en is the default](#english-small-en-default). The text file is written next to the recording, or to the file or folder given with `--out`. The file records the recording's name, not the full folder path. The local browser-style page is still the plan for v0.1. It is not in this change.
 
 **Why:** The page needs the engines to work first. A command is enough to prove one file becomes a transcript, and the same engine slots can sit behind the page later. Leaving the full folder path out of the text file means a copy of the transcript does not include the user folder name. Issue #9 is unchanged: the page is still the shape of v0.1.
 
@@ -196,9 +219,9 @@ The current faster-whisper release on PyPI (1.2.1) passes `metadata_errors` to P
 
 ## 2026-12-09 — Quality is the default
 
-**Decision:** Quality is the default selection in the app. It is a choice on the page, and Fast is available too. On the dev laptop, Quality for a 2-hour meeting is an overnight-scale job (estimate 4.5 to 6 hours). Fast is an estimate of 1.5 to 2 hours.
+**Decision:** Quality was the default selection in the app. It is a choice on the page, and Fast is available too. On the dev laptop, Quality for a 2-hour meeting is an overnight-scale job (estimate 4.5 to 6 hours). Fast is an estimate of 1.5 to 2 hours. This default is superseded. The command line now defaults to Fast (`small.en`). See [English only, and small.en is the default](#english-small-en-default).
 
-**Why:** Quality is the better transcript, so it starts selected. Fast is there for when overnight is too long. These hours are speech-to-text estimates scaled from published benchmarks, not timings from the owner's machines. Senko would add only a few minutes on top. pyannote, the speaker default below, adds about another 1.5 to 2 hours on this laptop for a 2-hour meeting. The [capability check](#capability-check) is what will show a realistic estimate on each computer.
+**Why:** Quality was treated as the better transcript, so it started selected. Fast was there for when overnight is too long. These hours are speech-to-text estimates scaled from published benchmarks, not timings from the owner's machines. Senko would add only a few minutes on top. pyannote, the speaker default below, adds about another 1.5 to 2 hours on this laptop for a 2-hour meeting. The [capability check](#capability-check) is what will show a realistic estimate on each computer.
 
 **More:** [Processing time](research/stt-engines.md#processing-time).
 

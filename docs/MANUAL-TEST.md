@@ -4,29 +4,29 @@ Use this after the app is installed. First-time Windows install is [SETUP-WINDOW
 
 1. Pick a short clip of your own voice, under one minute. A phone voice memo is fine. Leave it on the Desktop, not inside the project folder.
 2. Turn on the virtual environment. On Windows: `.\.venv\Scripts\Activate.ps1`
-3. Fast:
-
-   ```text
-   transcriber-pro transcribe C:\Users\YOURNAME\Desktop\test.m4a --mode fast
-   ```
-
-   A text file appears next to the clip. It should say `Mode: Fast (small.en)`. The words should be close to what you said. The window should print progress while it works.
-4. Quality is the default, so this command does not pass `--mode`:
+3. Fast is the default, so this command does not pass `--mode`:
 
    ```text
    transcriber-pro transcribe C:\Users\YOURNAME\Desktop\test.m4a
    ```
 
-   The new text file should say `Mode: Quality (large-v3-turbo)`.
+   A text file appears next to the clip. It should say `Mode: Fast (small.en)`. The words should be close to what you said. The window should print progress while it works. `--mode fast` is the same choice.
+4. Quality is optional. This command asks for it:
+
+   ```text
+   transcriber-pro transcribe C:\Users\YOURNAME\Desktop\test.m4a --mode quality
+   ```
+
+   The new text file should say `Mode: Quality (large-v3-turbo)`. Quality is not recommended for English CPU runs.
 5. If you saved a Hugging Face token (setup guide, speaker section), run the same command again and look for `Speaker 1:` lines. If you have no token, the window says speaker labels are off and the text file still has the words.
 6. Offline check, after a model has downloaded once:
 
    ```text
-   transcriber-pro transcribe C:\Users\YOURNAME\Desktop\test.m4a --mode fast --offline
+   transcriber-pro transcribe C:\Users\YOURNAME\Desktop\test.m4a --offline
    ```
 
    You can turn on airplane mode first. The transcript should still be written. The window should not say it is downloading. If it says the model is not on this computer, the first download did not finish. Connect, run once without `--offline`, then try again.
-7. Optional: `transcriber-pro capability` prints processors, memory, and a verdict for Quality and Fast (OK, slow, or won't fit), with a rough time for a 5-minute recording.
+7. Optional: `transcriber-pro capability` prints processors, memory, and a verdict for Fast and Quality (OK, slow, or won't fit), with a rough time for a 5-minute recording.
 8. Rename a label, after the text file shows `Speaker 1:` lines:
 
    ```text
@@ -35,4 +35,4 @@ Use this after the app is installed. First-time Windows install is [SETUP-WINDOW
 
    Open the text file again. The Speakers line and the Speaker 1 lines now say Alex. The words are the same. When the file has a second speaker, add `--name "Speaker 2=Jordan"`.
 
-Write down how long Fast and Quality took, and whether the words and the speaker labels look right. Describe the clip in words (length, file type, what was wrong). Do not attach the clip or the transcript.
+Write down how long the default Fast run took, and whether the words and the speaker labels look right. Describe the clip in words (length, file type, what was wrong). Do not attach the clip or the transcript.

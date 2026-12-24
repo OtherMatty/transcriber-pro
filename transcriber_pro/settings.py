@@ -1,7 +1,9 @@
 """Mode, device, and model names. Changing speed is a setting, not a code change.
 
-large-v3 is intentionally absent. It is slower, uses much more memory, and
-one published test saw it write words that were not spoken.
+This app transcribes English. small.en is the default. large-v3-turbo stays
+as an optional Quality choice. large-v3 is intentionally absent. It is slower,
+uses much more memory, and one published test saw it write words that were
+not spoken.
 """
 
 from __future__ import annotations
@@ -76,17 +78,18 @@ MODES: dict[str, Mode] = {
         name="quality",
         label="Quality",
         model="large-v3-turbo",
-        summary="Better transcript. Slower. This is the default.",
+        summary="Optional. Slower, and a larger download. Not recommended for English CPU runs.",
     ),
     "fast": Mode(
         name="fast",
         label="Fast",
         model="small.en",
-        summary="English only. Quicker, and a smaller download.",
+        summary="English. Quicker, and a smaller download. This is the default.",
     ),
 }
 
-DEFAULT_MODE = "quality"
+DEFAULT_MODE = "fast"
+ENGLISH_LANGUAGE = "en"
 
 
 def get_mode(name: str) -> Mode:
@@ -96,21 +99,19 @@ def get_mode(name: str) -> Mode:
         known = ", ".join(MODES)
         raise TranscriberError(
             f"Unknown mode '{name}'. Choose one of: {known}. "
-            "Quality is the default. Fast is the quicker English model."
+            "Fast is the default English model. Quality is optional."
         )
     return mode
 
 
 def validate_language(mode: Mode, language: str) -> str:
-    """Return a language code the chosen model can use."""
-    code = (language or "en").strip().lower()
+    """This app transcribes English. The command line has no language switch."""
+    del mode
+    code = (language or ENGLISH_LANGUAGE).strip().lower()
     if code in {"english", "en-us", "en-gb"}:
-        code = "en"
-    if mode.name == "fast" and code != "en":
-        raise TranscriberError(
-            "Fast uses the English-only model small.en. "
-            "For another language, run again with --mode quality."
-        )
+        code = ENGLISH_LANGUAGE
+    if code != ENGLISH_LANGUAGE:
+        raise TranscriberError("This version transcribes English only.")
     return code
 
 

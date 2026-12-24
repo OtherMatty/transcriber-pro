@@ -1,7 +1,7 @@
-"""Command line. Quality is the default. Fast is --mode fast.
+"""Command line. Fast (small.en) is the default. Quality is --mode quality.
 
 The browser page is still the plan for v0.1. This command is the prototype
-that proves one local file can become a text file.
+that proves one local file can become a text file. Transcription is English.
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--mode",
         choices=tuple(MODES),
         default=DEFAULT_MODE,
-        help="quality (default, large-v3-turbo) or fast (small.en, English).",
+        help="fast (default, small.en, English) or quality (optional, large-v3-turbo).",
     )
     transcribe.add_argument(
         "--out",
@@ -67,11 +67,6 @@ def build_parser() -> argparse.ArgumentParser:
             "Where to write the text. A folder uses the recording name inside it. "
             "Omit this to write the .txt next to the recording."
         ),
-    )
-    transcribe.add_argument(
-        "--language",
-        default="en",
-        help="Language code. Default: en. Fast is English only.",
     )
     speakers = transcribe.add_mutually_exclusive_group()
     speakers.add_argument(
@@ -209,7 +204,6 @@ def main(argv: list[str] | None = None) -> int:
                 args.file,
                 mode=args.mode,
                 output=args.out,
-                language=args.language,
                 speakers=choice,
                 offline=args.offline,
                 force=args.force,

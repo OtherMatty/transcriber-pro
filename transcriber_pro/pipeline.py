@@ -28,6 +28,7 @@ from transcriber_pro.settings import (
     DEFAULT_MODE,
     DEFAULT_SPEAKER_ENGINE,
     DEFAULT_SPEECH_ENGINE,
+    ENGLISH_LANGUAGE,
     get_mode,
     validate_language,
 )
@@ -77,7 +78,7 @@ def transcribe_file(
     *,
     mode: str = DEFAULT_MODE,
     output: Path | str | None = None,
-    language: str = "en",
+    language: str = ENGLISH_LANGUAGE,
     speakers: bool | None = None,
     offline: bool = False,
     speech_engine_name: str = DEFAULT_SPEECH_ENGINE,

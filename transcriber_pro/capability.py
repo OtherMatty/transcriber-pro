@@ -1,4 +1,4 @@
-"""Facts about this computer, and a rough verdict for Quality and Fast.
+"""Facts about this computer, and a rough verdict for Fast and Quality.
 
 The estimate is a straight scale from one measured run. The named constants
 below are the whole model.
@@ -123,12 +123,12 @@ def assess_mode(mode: str, facts: MachineFacts) -> ModeAssessment:
 
 
 def assess_modes(facts: MachineFacts) -> tuple[ModeAssessment, ModeAssessment]:
-    """Quality first, then Fast.
+    """Fast first, then Quality.
 
-    A later GUI greys out a button when verdict == "won't fit".
-    "slow" stays available. Nothing here draws a button.
+    Fast is the default. A later GUI greys out a button when
+    verdict == "won't fit". "slow" stays available. Nothing here draws a button.
     """
-    return (assess_mode("quality", facts), assess_mode("fast", facts))
+    return (assess_mode("fast", facts), assess_mode("quality", facts))
 
 
 def check_mode_fits(

@@ -4,9 +4,9 @@ This guide is for a person who has not installed Python and has not used a termi
 
 Transcriber Pro turns one audio or video file on your computer into a text file. The recording stays on this computer. The app does not upload it. The first run downloads a speech model. After that, you can run with the network off.
 
-**What was checked.** On 14 December 2026 the owner ran this setup on his Windows 11 laptop (HP EliteBook, Intel Core i7-8665U, 4 cores and 8 threads, 32 GB of memory, no NVIDIA graphics card). Install, `transcriber-pro --help`, `transcriber-pro capability`, Fast, and Quality all worked. Python was 3.12.10. PyTorch was the CPU build. ffmpeg was 9.1, the shared build, installed with `winget` as `Gyan.FFmpeg.Shared`. The same install commands were also run on Linux. Steps that the laptop test did not cover are marked **Unverified on Windows.**
+**What was checked.** On 14 December 2026 the owner ran this setup on his Windows 11 laptop (HP EliteBook, Intel Core i7-8665U, 4 cores and 8 threads, 32 GB of memory, no NVIDIA graphics card). Install, `transcriber-pro --help`, `transcriber-pro capability`, Fast, and Quality all worked. Python was 3.12.10. PyTorch was the CPU build. ffmpeg was 9.1, the shared build, installed with `winget` as `Gyan.FFmpeg.Shared`. The same install commands were also run on Linux. Steps that the laptop test did not cover are marked **Unverified on Windows.** Fast (`small.en`) is now the default. Quality stays optional.
 
-You need about 10 GB of free disk space. Quality's speech model is about 1.6 GB. Fast's is about 484 MB. The speaker-recognition libraries took about 1.6 GB of disk on Linux.
+You need about 10 GB of free disk space. Fast's speech model, the default, is about 484 MB. Quality's is about 1.6 GB, and it downloads only if you ask for `--mode quality`. The speaker-recognition libraries took about 1.6 GB of disk on Linux.
 
 ## 1. Install Python 3.12.10
 
@@ -177,7 +177,7 @@ transcriber-pro --help
 transcriber-pro capability
 ```
 
-Help lists `transcribe` and `capability`. The capability command prints processors, memory, and whether an NVIDIA graphics card is present. Then it prints Quality and Fast, each with a verdict (OK, slow, or won't fit) and a rough time for a 5-minute recording. If you transcribe with a mode that will not fit, the command stops and suggests Fast. Add `--force` to run it anyway. A slow verdict prints a warning and continues.
+Help lists `transcribe` and `capability`. The capability command prints processors, memory, and whether an NVIDIA graphics card is present. Then it prints Fast and Quality, each with a verdict (OK, slow, or won't fit) and a rough time for a 5-minute recording. If you transcribe with Quality and it will not fit, the command stops and suggests Fast. Add `--force` to run it anyway. A slow verdict prints a warning and continues.
 
 If `transcriber-pro` is not recognized, `(.venv)` is missing from the prompt. Run the Activate line from step 8 again. You can also run:
 
@@ -199,13 +199,15 @@ A voice memo from a phone, copied onto the PC, is also fine. Put the file on the
 
 `C:\Users\YOURNAME\Desktop\test.m4a`
 
-## 12. Run Fast
+## 12. Run the default transcription
 
-Fast uses the smaller English model (`small.en`). It is the one to try first.
+Fast uses the smaller English model (`small.en`). It is the default. This command does not say `--mode`. Transcription is English only. There is no `--language` switch.
 
 ```powershell
-transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a" --mode fast
+transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a"
 ```
+
+You can also write `--mode fast`. It is the same choice.
 
 Use your real path, inside quotes, because a path with spaces breaks without quotes.
 
@@ -222,15 +224,13 @@ Silence is skipped using a small voice-activity file that ships inside the speec
 
 Leave the laptop plugged in. On battery, a long job gets slower. **Unverified on Windows.**
 
-## 13. Run Quality
+## 13. Run Quality (optional)
 
-Quality is the default. This command does not say `--mode`, and the file should still say Quality.
+Quality is optional. It is not the default, and it is not recommended for English CPU runs. Ask for it with `--mode quality`.
 
 ```powershell
-transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a"
+transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a" --mode quality
 ```
-
-You can also write `--mode quality`. It is the same choice.
 
 The first Quality run downloads `large-v3-turbo`, about 1.6 GB. A short clip still has to load that model, which can take a minute before the percentage starts moving. The window prints a line while it loads, and another line if loading goes on.
 
@@ -254,8 +254,8 @@ You do not need to open the files inside. Do not delete the folder if you want l
 
 | What | About how big | When it downloads |
 | --- | --- | --- |
-| Fast speech model, `small.en` | about 484 MB | First Fast run |
-| Quality speech model, `large-v3-turbo` | about 1.6 GB | First Quality run |
+| Fast speech model, `small.en` (default) | about 484 MB | First default run |
+| Quality speech model, `large-v3-turbo` (optional) | about 1.6 GB | First Quality run |
 | Speaker model, pyannote community-1 | about 40 MB | First run that has a token |
 | Speaker libraries (PyTorch and related) | about 1.6 GB installed | The install in step 9 |
 
@@ -355,7 +355,7 @@ You want a few lines that start with `ffmpeg version`. On the laptop test this w
 Use the same short clip. Two voices are a better test than one, if you have a clip with two people. A one-person clip may show only Speaker 1, which is correct.
 
 ```powershell
-transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a" --mode fast
+transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a"
 ```
 
 The window should say it is starting speaker recognition. The text file should contain lines like:
@@ -375,17 +375,17 @@ That updates `test.txt`. Each Speaker 1 line, and the Speakers line at the top, 
 If you want words only, even with a token saved:
 
 ```powershell
-transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a" --mode fast --no-speakers
+transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a" --no-speakers
 ```
 
 ## 16. Prove the second run is offline
 
-1. Run Fast once while you are online, so the model can download (step 12).
+1. Run the default transcription once while you are online, so the model can download (step 12).
 2. Turn on airplane mode, or unplug the network. **Unverified on Windows.**
 3. Run:
 
    ```powershell
-   transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a" --mode fast --offline
+   transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a" --offline
    ```
 
 4. The text file should be written again. The window should not show a download bar. `--offline` tells the app it is not allowed to use the network. If the transcript is still written, the model is already on this computer.
@@ -393,13 +393,13 @@ transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a" --mode fast --no
 
 If the message says the model is not on this computer, the first download did not finish. Connect, run the same command without `--offline`, wait until it says Saved, then try `--offline` again.
 
-Quality works the same way. After the 1.6 GB model has downloaded once, add `--offline` to a Quality run too.
+Optional Quality works the same way. After the 1.6 GB model has downloaded once, add `--offline` to a `--mode quality` run too.
 
 ## 17. A longer recording
 
 After the short clip looks right, try a longer one. Plug the laptop in. Windows may go to sleep and pause the job. **Unverified on Windows.** Before a long run: Start, Settings, System, Power, and set sleep while plugged in to Never. Set it back when you are done.
 
-Progress lines keep printing. A 2-hour meeting on Quality can take several hours on this laptop. That estimate is from published benchmarks, not a timing from this PC yet. Fast is the shorter wait. Quality stays the default because the transcript is better.
+Progress lines keep printing. Fast is the default and the shorter wait. A 2-hour meeting on optional Quality can take several hours on this laptop. That estimate is from published benchmarks, not a timing from this PC yet.
 
 The text file lands next to the recording, unless you pass `--out`. To put it in a folder you choose:
 
@@ -428,7 +428,7 @@ The folder must already exist. The file inside it is `meeting.txt`.
 ```powershell
 python -m pip install "faster-whisper>=1.1.0,<2"
 python -m pip install -e . --no-deps
-transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a" --mode fast --no-speakers
+transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a" --no-speakers
 ```
 
 Speaker labels stay off until the torch install succeeds and you install again with `python -m pip install -e .`.
@@ -443,7 +443,7 @@ Speaker labels stay off until the torch install succeeds and you install again w
 
 **The download stops part way.** Run the same command again. It continues. You need a few GB free. If the disk is full, free space and run it again.
 
-**The PC runs out of memory.** Close other programs, especially browser windows with many tabs. Use `--mode fast` for the next try. Quality needs more memory than Fast. This app runs them one after the other so both models are not loaded together.
+**The PC runs out of memory.** Close other programs, especially browser windows with many tabs. The default Fast model needs less memory than Quality. If you asked for `--mode quality`, leave that switch off for the next try. This app runs the speech model and speaker recognition one after the other so both models are not loaded together.
 
 **A path is too long.** Click **Disable path length limit** in the Python installer (step 1), or move the project folder closer to `C:\Users\YOURNAME`.
 
@@ -455,7 +455,7 @@ Speaker labels stay off until the torch install succeeds and you install again w
 
 ## 19. What the laptop test covered
 
-On 14 December 2026, on the owner's Windows 11 laptop, these worked: installing with Python 3.12.10, the CPU PyTorch command, `Gyan.FFmpeg.Shared` (ffmpeg 9.1), `transcriber-pro --help`, `transcriber-pro capability`, Fast, and Quality.
+On 14 December 2026, on the owner's Windows 11 laptop, these worked: installing with Python 3.12.10, the CPU PyTorch command, `Gyan.FFmpeg.Shared` (ffmpeg 9.1), `transcriber-pro --help`, `transcriber-pro capability`, Fast, and Quality. Fast (`small.en`) is now the default.
 
 These were not part of that test, so treat them as **Unverified on Windows** until someone tries them again:
 

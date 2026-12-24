@@ -19,14 +19,21 @@ from transcriber_pro.config import read_hf_token
 from transcriber_pro.errors import TranscriberError, public_error
 from transcriber_pro.paths import config_path, model_cache_dir
 from transcriber_pro.runtime import prepare_runtime
-from transcriber_pro.settings import DEFAULT_MODE, MODES, get_mode, validate_language
+from transcriber_pro.settings import (
+    DEFAULT_MODE,
+    MODES,
+    VAD_FILTER,
+    get_mode,
+    validate_language,
+)
 
 
-def test_quality_is_the_default_and_large_v3_is_absent():
-    assert DEFAULT_MODE == "quality"
+def test_fast_is_the_default_and_large_v3_is_absent():
+    assert DEFAULT_MODE == "fast"
     assert MODES["quality"].model == "large-v3-turbo"
     assert MODES["fast"].model == "small.en"
     assert {mode.model for mode in MODES.values()} == {"small.en", "large-v3-turbo"}
+    assert VAD_FILTER is True
     with pytest.raises(TranscriberError):
         get_mode("large-v3")
 
@@ -48,14 +55,16 @@ def test_pyav_19_metadata_arguments_are_dropped():
     assert seen["kwargs"] == {"mode": "r"}
 
 
-def test_fast_is_english_only():
+def test_transcription_is_english_only():
     fast = get_mode("fast")
+    quality = get_mode("quality")
     assert validate_language(fast, "en") == "en"
     assert validate_language(fast, "English") == "en"
-    with pytest.raises(TranscriberError):
+    assert validate_language(quality, "en") == "en"
+    with pytest.raises(TranscriberError, match="English only"):
         validate_language(fast, "es")
-    quality = get_mode("quality")
-    assert validate_language(quality, "es") == "es"
+    with pytest.raises(TranscriberError, match="English only"):
+        validate_language(quality, "es")
 
 
 def test_windows_config_and_model_folders(monkeypatch):
