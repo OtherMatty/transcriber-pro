@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: a command-line prototype can transcribe one file, rename Speaker 1 and Speaker 2 in the saved text file, and say whether Quality and Fast will run on this computer. The browser page is not built yet. Check an item off when it is done.
+Status: a command-line prototype can transcribe one English file with `small.en` by default, rename Speaker 1 and Speaker 2 in the saved text file, and say whether Fast and Quality will run on this computer. The browser page is not built yet. Check an item off when it is done.
 
 Versions ship in order. v0.2 waits until v0.1 is done, and the same for the later versions.
 
@@ -12,7 +12,7 @@ Styled Word export has moved out of v0.1. It is the next step, v0.2. Speaker nam
 
 Drop in one recording. Get a transcript with Speaker 1 / Speaker 2 that can be renamed, saved as a plain text file, fully offline.
 
-**Quality** is the default (Whisper large-v3-turbo). **Fast** uses Whisper small.en. Both run through faster-whisper on the CPU. Speakers use pyannote (community-1). The command line picks the mode with `--mode`. A page with a toggle is later.
+**Fast** is the default (Whisper `small.en`, English). **Quality** uses Whisper `large-v3-turbo` and is optional: `--mode quality`. Both run through faster-whisper on the CPU. Transcription is English only. Speakers use pyannote (community-1). The command line picks the mode with `--mode`. A page with a toggle is later.
 
 `transcriber-pro capability` prints a verdict for each mode (OK, slow, or won't fit) and a rough time for a 5-minute recording. `transcribe` stops when a mode will not fit, unless `--force` is set. A slow verdict prints a warning and continues. The later GUI greys out a mode from these same verdicts.
 
@@ -21,8 +21,8 @@ Drop in one recording. Get a transcript with Speaker 1 / Speaker 2 that can be r
 - [ ] Check the pyannote model license before anyone else uses the app
 - [x] Transcribe one recording to text with no network call (command-line prototype, [issue #5](https://github.com/OtherMatty/transcriber-pro/issues/5))
 - [x] Label speakers as Speaker 1, Speaker 2, and so on, and let the user rename them. The command writes Speaker 1, Speaker 2 when a token is set. `transcriber-pro rename` changes those labels in the saved text file. See [issue #6](https://github.com/OtherMatty/transcriber-pro/issues/6).
-- [x] Offer Quality (default) and Fast as a setting, with no rebuild to switch
-- [x] On the command line, detect CPU cores, RAM, free memory, and whether there is an NVIDIA graphics card. Show Quality and Fast with a verdict and a rough time for a 5-minute recording. Stop a mode that will not fit unless `--force` is set. The GUI will grey out from the same verdicts. See [issue #11](https://github.com/OtherMatty/transcriber-pro/issues/11).
+- [x] Offer Fast (default, `small.en`) and optional Quality (`large-v3-turbo`) as a setting, with no rebuild to switch
+- [x] On the command line, detect CPU cores, RAM, free memory, and whether there is an NVIDIA graphics card. Show Fast and Quality with a verdict and a rough time for a 5-minute recording. Stop a mode that will not fit unless `--force` is set. The GUI will grey out from the same verdicts. See [issue #11](https://github.com/OtherMatty/transcriber-pro/issues/11).
 - [x] Save the transcript as a plain text file in a folder the user picks (`--out`, or next to the recording). See [issue #12](https://github.com/OtherMatty/transcriber-pro/issues/12).
 
 **Done when:** one recording goes in, and a plain text transcript comes out, with speakers that can be renamed, fully offline. `transcriber-pro capability` shows which modes this computer can run, and about how long a 5-minute recording will take. `transcribe` will not start a mode that will not fit.

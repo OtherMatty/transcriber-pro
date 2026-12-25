@@ -79,7 +79,7 @@ def test_constants_match_the_measured_run():
 
 
 def test_reference_laptop_is_ok_for_both_modes():
-    quality, fast = assess_modes(_facts())
+    fast, quality = assess_modes(_facts())
     assert (quality.verdict, fast.verdict) == (VERDICT_OK, VERDICT_OK)
     assert quality.reason == "" and fast.reason == ""
     assert quality.model == "large-v3-turbo"
@@ -189,7 +189,7 @@ def test_tiny_installed_memory_will_not_fit_quality():
 
 def test_missing_hardware_facts_do_not_refuse():
     facts = MachineFacts(None, None, None, None, False, ())
-    quality, fast = assess_modes(facts)
+    fast, quality = assess_modes(facts)
     assert quality.verdict == VERDICT_OK
     assert fast.verdict == VERDICT_OK
     assert fast.seconds_low == 145

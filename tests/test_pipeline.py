@@ -183,7 +183,7 @@ def test_missing_file_is_a_user_error(tmp_path, capsys):
     assert "Could not find the file" in capsys.readouterr().err
 
 
-def test_cli_defaults_to_quality_and_can_switch_to_fast(monkeypatch, tmp_path):
+def test_cli_defaults_to_fast_and_can_switch_to_quality(monkeypatch, tmp_path):
     seen = {}
 
     def fake(path, **kwargs):
@@ -193,11 +193,12 @@ def test_cli_defaults_to_quality_and_can_switch_to_fast(monkeypatch, tmp_path):
     monkeypatch.setattr("transcriber_pro.cli.transcribe_file", fake)
     audio = tmp_path / "talk.wav"
     assert main(["transcribe", str(audio)]) == 0
-    assert seen["mode"] == "quality"
+    assert seen["mode"] == "fast"
+    assert "language" not in seen
     assert seen["speakers"] is None
     assert seen["offline"] is False
-    assert main(["transcribe", str(audio), "--mode", "fast", "--no-speakers", "--offline"]) == 0
-    assert seen["mode"] == "fast"
+    assert main(["transcribe", str(audio), "--mode", "quality", "--no-speakers", "--offline"]) == 0
+    assert seen["mode"] == "quality"
     assert seen["speakers"] is False
     assert seen["offline"] is True
 
@@ -210,6 +211,17 @@ def test_verbose_after_the_command_is_accepted(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as caught:
         main(["transcribe", "--help"])
     assert caught.value.code == 0
+
+
+def test_transcribe_help_has_no_language_or_vad_switch(capsys):
+    with pytest.raises(SystemExit) as caught:
+        main(["transcribe", "--help"])
+    assert caught.value.code == 0
+    help_text = capsys.readouterr().out
+    assert "--language" not in help_text
+    assert "--no-vad" not in help_text
+    assert "small.en" in help_text
+    assert "large-v3-turbo" in help_text
 
 
 def test_capability_command_prints_verdicts(capsys):

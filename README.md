@@ -4,6 +4,15 @@ A fully local, offline desktop app that turns a recording into a transcript on y
 
 **Status: command-line prototype.** One local file can become a text transcript on your computer. The browser page is not built yet, and there is no installer yet. Windows setup, written for a first install: [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md).
 
+## What it can do
+
+- Transcribe English recordings on this computer, fully offline after the first model download. The default model is `small.en`. `--mode quality` can still run `large-v3-turbo` if you ask for it. That larger model is optional, and it is not recommended for English CPU runs.
+- Separate speakers as Speaker 1, Speaker 2, and so on, when a Hugging Face token is set. `transcriber-pro rename` changes those labels in the saved text file.
+- Keep a known-terms list of names and corrections, so a word the model usually misses can be hinted or fixed.
+- Write the transcript next to the recording, or to a file or folder you choose with `--out`.
+- Check this computer with `transcriber-pro capability`: CPU, memory, and whether Fast and Quality will fit, with a rough time for a 5-minute recording.
+- Run again with `--offline` once the models are already on the computer.
+
 ## Why
 
 1. A useful private transcription tool.
@@ -46,18 +55,18 @@ Those items stay on the roadmap. They are not part of the first transcript.
 
 ## Milestone v0.1 — First transcript
 
-Drop in one recording and get back a transcript with Speaker 1 / Speaker 2 that can be renamed, saved as a plain text file, fully offline. Quality is the default speed. Fast is `--mode fast`.
+Drop in one recording and get back a transcript with Speaker 1 / Speaker 2 that can be renamed, saved as a plain text file, fully offline. Fast (`small.en`) is the default. Quality (`large-v3-turbo`) is optional: `--mode quality`.
 
-A command-line prototype covers transcription, the Quality / Fast switch, the plain text file, speaker renaming, and a capability check. Speaker labels are written when a Hugging Face token is set. `transcriber-pro rename` changes those labels in the saved text file. The browser page is still open. See [docs/ROADMAP.md](docs/ROADMAP.md).
+A command-line prototype covers English transcription, the Fast / Quality switch, the plain text file, speaker renaming, and a capability check. Speaker labels are written when a Hugging Face token is set. `transcriber-pro rename` changes those labels in the saved text file. The browser page is still open. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 **Done when:**
 
 - One recording can be transcribed on the machine with no network call.
 - The transcript labels speakers as Speaker 1, Speaker 2, and so on.
 - Those labels can be renamed before saving.
-- The user can pick Quality (the default) or Fast.
+- Fast (`small.en`) is the default. Quality (`large-v3-turbo`) stays available as `--mode quality`.
 - The result saves as a plain text file in a folder the user chooses.
-- `transcriber-pro capability` shows CPU cores, RAM, free memory, and whether an NVIDIA graphics card is present. Quality and Fast each get a verdict (OK, slow, or won't fit) and a rough time for a 5-minute recording. `transcribe` stops if the chosen mode will not fit, unless `--force` is set. The later GUI greys out a mode from these same verdicts.
+- `transcriber-pro capability` shows CPU cores, RAM, free memory, and whether an NVIDIA graphics card is present. Fast and Quality each get a verdict (OK, slow, or won't fit) and a rough time for a 5-minute recording. `transcribe` stops if the chosen mode will not fit, unless `--force` is set. The later GUI greys out a mode from these same verdicts.
 - No recording or transcript is uploaded by the app.
 
 **Next (v0.2):** a styled Word file (`.docx`), using the open-source python-docx library. See [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -78,20 +87,21 @@ Decisions so far are in [docs/DECISIONS.md](docs/DECISIONS.md). The engine compa
 **Decided:**
 
 - **App shape.** v0.1 is a local browser-style page. It stays on this computer. Full desktop app conventions can wait.
-- **Speech-to-text.** faster-whisper, on the CPU, with no account. Quality uses large-v3-turbo and is the default. Fast uses small.en.
+- **Speech-to-text.** faster-whisper, on the CPU, with no account. English only. Fast uses small.en and is the default. Quality uses large-v3-turbo and is optional.
+- **English only.** The `--language` switch is gone. Voice-activity detection stays on.
+- **Real accuracy.** On a calibrated real-world English boardroom check, `small.en` scored 12.1% WER and won on precision, reliability, and simplicity. See [docs/DECISIONS.md](docs/DECISIONS.md#english-small-en-default).
 - **Speaker recognition.** pyannote (community-1) is the default. Senko is an optional faster plug-in.
 - **v0.1 file.** A plain text file in a folder the user chooses. A styled Word file is v0.2.
 - **First launch.** `transcriber-pro capability` shows what this computer can run, with a verdict and a rough time.
 
 **Still open:**
 
-- **Real accuracy.** How the chosen models do on a 10-minute personal test clip. Use a personal recording. Keep the clip and its transcript out of this repo.
 - **Word file styling.** How styled the v0.2 Word file should be. PDF and HTML stay later.
 - **pyannote license.** Check the model license terms before sharing the app with anyone else. A free Hugging Face account is OK for the owner's own use. Sharing is a separate check.
 
 ## Command-line prototype
 
-The browser page is still the plan. This prototype is a command you run on your own computer. Quality is the default. Fast is a switch. Nothing is uploaded.
+The browser page is still the plan. This prototype is a command you run on your own computer. Fast is the default. Quality is a switch. Transcription is English. Nothing is uploaded.
 
 Windows, and you have not used a terminal before: follow [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md) from step 1. Do not start with the commands below.
 
@@ -104,11 +114,11 @@ python -m pip install --upgrade pip
 python -m pip install torch torchaudio torchcodec --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -e .
 transcriber-pro capability
-transcriber-pro transcribe path/to/recording.m4a --mode fast
+transcriber-pro transcribe path/to/recording.m4a
 transcriber-pro rename path/to/recording.txt --name "Speaker 1=Alex" --name "Speaker 2=Jordan"
 ```
 
-On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode fast` to use Quality, which is the default. `capability` prints OK, slow, or won't fit for Quality and Fast, with a rough time for a 5-minute recording. If the chosen mode will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. After the text file exists, read it so you know which voice is Speaker 1, then run `rename`. Repeat `--name` for each speaker. The command updates that file. Add `--out` and a file path, or an existing folder, to write a copy instead. Words and names the transcriber usually gets wrong are kept in a list on this computer. The commands are under [Known terms](#known-terms). The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
+On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode` to use Fast (`small.en`), which is the default. Add `--mode quality` only if you want the optional `large-v3-turbo` model. `capability` prints OK, slow, or won't fit for Fast and Quality, with a rough time for a 5-minute recording. If Quality will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. After the text file exists, read it so you know which voice is Speaker 1, then run `rename`. Repeat `--name` for each speaker. The command updates that file. Add `--out` and a file path, or an existing folder, to write a copy instead. Words and names the transcriber usually gets wrong are kept in a list on this computer. The commands are under [Known terms](#known-terms). The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
 
 ## Known terms
 
@@ -199,7 +209,7 @@ Sharing the app with other people is still a separate check, because of the gate
 
 | Path | Purpose |
 | --- | --- |
-| `README.md` | This page: goals, scope, and privacy rules |
+| `README.md` | This page: what it can do, goals, scope, and privacy rules |
 | `transcriber_pro/` | The app. Speech and speaker engines sit behind plug-in slots |
 | `tests/` | Tests that do not download models |
 | `docs/SETUP-WINDOWS.md` | First-time Windows setup, every step |
@@ -214,7 +224,7 @@ Sharing the app with other people is still a separate check, because of the gate
 
 ## Status
 
-Command-line prototype for v0.1, First transcript. Speaker labels in a saved text file can be renamed with `transcriber-pro rename`. Words and names the transcriber gets wrong can be saved with `transcriber-pro terms`. The browser page is not built yet. Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Milestones: [docs/ROADMAP.md](docs/ROADMAP.md).
+Command-line prototype for v0.1, First transcript. English transcription defaults to `small.en`. Speaker labels in a saved text file can be renamed with `transcriber-pro rename`. Words and names the transcriber gets wrong can be saved with `transcriber-pro terms`. The browser page is not built yet. Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Milestones: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 
