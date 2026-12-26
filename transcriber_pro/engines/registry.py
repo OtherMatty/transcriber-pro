@@ -43,11 +43,33 @@ def load_engine_class(table: dict[str, str], name: str, kind: str) -> type:
     return getattr(module, class_name)
 
 
-def build_speech_engine(name: str, *, mode: Mode, offline: bool):
+def build_speech_engine(
+    name: str,
+    *,
+    mode: Mode,
+    offline: bool,
+    device: str = "cpu",
+    compute_type: str = "int8",
+    compute_fallbacks: tuple[str, ...] = (),
+    allow_cpu_fallback: bool = False,
+):
     cls = load_engine_class(SPEECH_ENGINES, name, "speech")
-    return cls(model_name=mode.model, offline=offline)
+    return cls(
+        model_name=mode.model,
+        offline=offline,
+        device=device,
+        compute_type=compute_type,
+        compute_fallbacks=compute_fallbacks,
+        allow_cpu_fallback=allow_cpu_fallback,
+    )
 
 
-def build_speaker_engine(name: str, *, offline: bool, token: str):
+def build_speaker_engine(
+    name: str,
+    *,
+    offline: bool,
+    token: str,
+    device: str = "cpu",
+):
     cls = load_engine_class(SPEAKER_ENGINES, name, "speaker")
-    return cls(token=token, offline=offline)
+    return cls(token=token, offline=offline, device=device)

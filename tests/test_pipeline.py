@@ -15,7 +15,6 @@ from transcriber_pro.pipeline import decide_speakers, transcribe_file
 from transcriber_pro.progress import ProgressReporter
 from transcriber_pro.transcript import SpeakerTurn
 
-
 TOKEN = "hf_unit_test_not_a_real_token_123456"
 
 
@@ -25,7 +24,7 @@ class Speech:
     def __init__(self, state):
         self.state = state
 
-    def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None):
+    def transcribe(self, audio_path, *, language, on_progress=None):
         return SpeechResult(
             segments=[
                 SpeechSegment(0.0, 1.5, "Hello from the test."),

@@ -4,6 +4,18 @@ Newest entries are at the top. Each entry records the date, what was decided, wh
 
 The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. One Fast run has since been timed on the owner's laptop. See [Capability verdicts on the command line](#capability-verdicts). A later English boardroom check made `small.en` the default. See [English only, and small.en is the default](#english-small-en-default).
 
+<a id="terms-and-gpu"></a>
+
+## 2026-12-26 — Known terms are replacements only, and each machine can use its GPU
+
+**Decision:** `terms.txt` is a list of post-run find-and-replace rules, `wrong -> right`. The speech engine is not given this list. faster-whisper is no longer passed `hotwords`, and no other `terms.txt` prompt or hint is sent to `model.transcribe(...)`. The starter file, the `terms` commands, and the docs no longer have a listen-for section. An older file may still have a line that is only a word, with no arrow. Those leftover lines are ignored and do not stop the run. Corrections still match a whole word or a whole phrase, and the note at the bottom of the transcript still lists each change.
+
+`transcribe` accepts `--device auto|gpu|cpu` (default `auto`) and `--precision auto|float16|int8|float32` (default `auto`). The same optional lines can live in that machine's `config.txt`, for example `device = auto` and `precision = auto`. A command-line flag wins over the file. `auto` uses CUDA for speech when CTranslate2 can see a GPU, with `float16`, falling back to `int8_float16` if needed. `--device gpu` on a machine without CUDA stops with a plain error. On the CPU, `auto` stays `int8`, and `float32` is full-precision CPU decoding. Speaker recognition uses CUDA when PyTorch can see a GPU. If speech can use the GPU but PyTorch is the CPU build, speakers stay on the CPU and the run prints one short line. `transcriber-pro capability` reports CPU cores, CUDA for speech (CTranslate2) and speakers (PyTorch), any `config.txt` override, and what `auto` will pick.
+
+**Why:** Feeding the terms list to faster-whisper as hotwords, while each window started fresh, dropped multi-sentence passages on real room audio and wrote the hint list at the end of the transcript. A replacement after the run fixes the spelling without steering the model. The owner runs this app on more than one Windows machine, including CPU-only laptops and laptops with an NVIDIA GPU. `int8` also varies a little across CPU generations, so each machine needs to remember CPU or GPU, and int8 or float32, without a second settings file.
+
+**More:** [Known terms](../README.md#known-terms). The earlier listen-for layout is in [Known terms stay in the user folder](#known-terms). That hotwords path is superseded here. CPU-only runtime is in [CPU runtime settings for the first engine](#cpu-runtime). GPU use is added here. The hardware floor is unchanged: the app still has to run on a CPU laptop with no graphics card.
+
 <a id="english-small-en-default"></a>
 
 ## 2026-12-24 — English only, and small.en is the default

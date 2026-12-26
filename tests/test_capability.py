@@ -50,7 +50,7 @@ class _Speech:
     def __init__(self) -> None:
         self.calls = 0
 
-    def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None):
+    def transcribe(self, audio_path, *, language, on_progress=None):
         self.calls += 1
         return SpeechResult(
             segments=[SpeechSegment(0.0, 1.0, "Hello.")],
@@ -107,7 +107,7 @@ def test_nvidia_gpu_does_not_change_the_estimate_or_the_verdict():
     assert plain[0].verdict == with_gpu[0].verdict == VERDICT_OK
     text = format_machine_report(_facts(nvidia_gpu=True, gpu_names=("Example GPU",)))
     assert "NVIDIA graphics card: yes (Example GPU)" in text
-    assert "does not change these times" in text
+    assert "These times are the CPU estimate" in text
 
 
 def test_half_the_logical_processors_doubles_the_time():

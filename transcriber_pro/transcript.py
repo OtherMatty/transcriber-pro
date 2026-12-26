@@ -50,6 +50,8 @@ class Transcript:
     speakers: list[Speaker] = field(default_factory=list)
     # (misheard spelling, wanted spelling, how many times). Spoken text only.
     term_changes: list[tuple[str, str, int]] = field(default_factory=list)
+    # "CPU, int8" or "GPU, float16". Omitted when a caller does not set it.
+    device_label: str | None = None
 
     def label_for(self, engine_id: str | None) -> str | None:
         if not engine_id:
@@ -321,6 +323,8 @@ def render_transcript(transcript: Transcript) -> str:
         f"Source: {transcript.source_name}",
         f"Mode: {transcript.mode_label} ({transcript.model})",
     ]
+    if transcript.device_label:
+        header.append(f"Device: {transcript.device_label}")
     if transcript.language:
         header.append(f"Language: {transcript.language}")
     if transcript.duration_seconds is not None:
