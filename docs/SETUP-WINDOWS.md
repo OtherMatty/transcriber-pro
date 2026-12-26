@@ -153,7 +153,7 @@ Every time you open a new PowerShell window, you must `cd` to the folder and run
 
 Stay in the same window, with `(.venv)` showing.
 
-The first install is the math library used for speaker labels. This laptop has no NVIDIA graphics card, so this line asks for the CPU build. It is a large download. Wait until the prompt comes back. It can take several minutes and look still.
+The first install is the math library used for speaker labels. On a laptop with no NVIDIA graphics card, this line asks for the CPU build. It is a large download. Wait until the prompt comes back. It can take several minutes and look still. A laptop with an NVIDIA GPU can keep this CPU build, or install a CUDA build later. Speech can still use the GPU through CTranslate2 when the NVIDIA libraries are present. See the GPU notes after step 10.
 
 ```powershell
 python -m pip install --upgrade pip
@@ -177,7 +177,26 @@ transcriber-pro --help
 transcriber-pro capability
 ```
 
-Help lists `transcribe` and `capability`. The capability command prints processors, memory, and whether an NVIDIA graphics card is present. Then it prints Fast and Quality, each with a verdict (OK, slow, or won't fit) and a rough time for a 5-minute recording. If you transcribe with Quality and it will not fit, the command stops and suggests Fast. Add `--force` to run it anyway. A slow verdict prints a warning and continues.
+Help lists `transcribe` and `capability`. The capability command prints processors, memory, whether an NVIDIA graphics card is present, whether CUDA is available for speech (CTranslate2) and for speakers (PyTorch), any `device` or `precision` line in `config.txt`, and what `auto` will pick on this computer. Then it prints Fast and Quality, each with a verdict (OK, slow, or won't fit) and a rough time for a 5-minute recording. If you transcribe with Quality and it will not fit, the command stops and suggests Fast. Add `--force` to run it anyway. A slow verdict prints a warning and continues.
+
+### GPU notes (optional)
+
+These notes are for a Windows laptop with an NVIDIA GPU. They were not part of the first laptop test. **Unverified on Windows.**
+
+Leave `--device` off to use `auto`. Speech then uses the GPU when CTranslate2 can see CUDA, with `float16`. If that precision is not available, it tries `int8_float16`. `--device cpu` keeps speech on the CPU. `--device gpu` stops with a plain error if CUDA is missing.
+
+Speaker recognition uses the GPU only when the installed PyTorch build can see CUDA. The CPU PyTorch line in step 9 is enough for words. If speech is on the GPU and PyTorch is still the CPU build, the window says speaker recognition is using the CPU, and the run continues.
+
+To remember a choice on this machine, open `config.txt` (the same file as the Hugging Face token) and add lines such as:
+
+```text
+device = auto
+precision = auto
+```
+
+A CPU laptop that wants full-precision decoding can use `device = cpu` and `precision = float32`. A command such as `--device gpu` wins over the file for that run.
+
+CTranslate2 GPU runs need the NVIDIA CUDA 12 libraries (cuBLAS and cuDNN 9). A CUDA PyTorch build is a separate, larger download from the PyTorch site. Do not replace the CPU install on a laptop that has no NVIDIA card.
 
 If `transcriber-pro` is not recognized, `(.venv)` is missing from the prompt. Run the Activate line from step 8 again. You can also run:
 
@@ -214,6 +233,7 @@ Use your real path, inside quotes, because a path with spaces breaks without quo
 What you should see:
 
 - A line that says the mode is Fast (`small.en`).
+- A line that says where speech is running, such as `Speech: CPU, int8.` or `Speech: GPU, float16.`
 - On the first run, a download bar. Fast is about 484 MB (measured on Linux: the weights file was 483,545,366 bytes). The Windows folder was not opened on a Windows PC.
 - Lines that show how far through the clip the transcription has got, like `Transcribing  00:00:04 / 00:00:20  (20%)`.
 - A final line `Saved ...\test.txt`.
@@ -306,6 +326,8 @@ Notepad opens. Type one line. The line must start with `hf_token=`, then your to
 ```text
 hf_token=hf_paste_the_real_token_here
 ```
+
+The same file can also hold this machine's device and precision, for example `device = auto` and `precision = auto`. Those lines are optional.
 
 Save the file and close Notepad. The folder is:
 
@@ -434,6 +456,8 @@ transcriber-pro transcribe "C:\Users\YOURNAME\Desktop\test.m4a" --no-speakers
 Speaker labels stay off until the torch install succeeds and you install again with `python -m pip install -e .`.
 
 **The window says the settings file does not contain a usable token.** Open `config.txt`. The line should be `hf_token=hf_...`. A file that is only the token, starting with `hf_`, also works. Run the `Select-String` check in step 15.4.
+
+**`--device gpu` says CTranslate2 did not find CUDA.** This computer cannot run speech on the GPU. Use `--device cpu` or `--device auto`. On a machine with an NVIDIA card, the CUDA libraries may be missing. See the GPU notes after step 10.
 
 **`401`, `403`, `gated`, or `access to model is restricted`.** The token is missing, it is from a different account, or the model terms were not accepted. Open `https://huggingface.co/pyannote/speaker-diarization-community-1` while logged in, accept the terms, and check the line in `config.txt`. The words of the transcript are still saved when speaker recognition fails after transcription has finished.
 

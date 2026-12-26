@@ -179,6 +179,9 @@ def test_capability_report_names_the_hardware_and_a_verdict():
     assert "8 logical, 4 cores" in text
     assert "32.0 GB" in text
     assert "NVIDIA graphics card: no" in text
+    assert "Speech CUDA (CTranslate2):" in text
+    assert "Speaker CUDA (PyTorch):" in text
+    assert "auto will pick:" in text
     assert "Quality (large-v3-turbo): OK" in text
     assert "Fast (small.en): OK" in text
     assert "not built yet" not in text

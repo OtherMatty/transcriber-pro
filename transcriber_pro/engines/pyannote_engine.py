@@ -1,8 +1,9 @@
-"""pyannote speaker-diarization-community-1, on the CPU.
+"""pyannote speaker-diarization-community-1.
 
-The library's telemetry is turned off in runtime.prepare_runtime before this
-module is imported. This engine never imports or calls the pyannoteAI cloud
-client. Voice embeddings are not kept.
+CUDA is used when the run asks for it and PyTorch can see a GPU. A CPU-only
+PyTorch build stays on the CPU. The library's telemetry is turned off in
+runtime.prepare_runtime before this module is imported. This engine never
+imports or calls the pyannoteAI cloud client. Voice embeddings are not kept.
 """
 
 from __future__ import annotations
@@ -95,9 +96,10 @@ def prepare_diarization_audio(audio_path: Path) -> PreparedAudio:
 class PyannoteCommunityEngine:
     name = "pyannote"
 
-    def __init__(self, *, token: str, offline: bool) -> None:
+    def __init__(self, *, token: str, offline: bool, device: str = "cpu") -> None:
         self.token = token
         self.offline = offline
+        self.device = device if device in {"cpu", "cuda"} else "cpu"
         self._pipeline = None
 
     def diarize(
@@ -152,7 +154,29 @@ class PyannoteCommunityEngine:
                     "https://huggingface.co/pyannote/speaker-diarization-community-1 "
                     "while logged into the same account as the token."
                 )
-            pipeline.to(torch.device("cpu"))
+            target = self.device
+            if target == "cuda" and not torch.cuda.is_available():
+                target = "cpu"
+                self.device = "cpu"
+                say(
+                    on_progress,
+                    "Speaker recognition is using the CPU because this PyTorch "
+                    "build does not have CUDA.",
+                )
+            try:
+                pipeline.to(torch.device(target))
+            except Exception:
+                if target != "cuda":
+                    raise
+                pipeline.to(torch.device("cpu"))
+                self.device = "cpu"
+                say(
+                    on_progress,
+                    "Speaker recognition is using the CPU because the GPU "
+                    "could not load the speaker model.",
+                )
+            else:
+                self.device = target
             return pipeline
 
         try:

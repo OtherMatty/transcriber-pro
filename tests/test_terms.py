@@ -12,18 +12,14 @@ import pytest
 
 from transcriber_pro.cli import main
 from transcriber_pro.engines.base import DiarizationResult, SpeechResult, SpeechSegment
-from transcriber_pro.engines.faster_whisper_engine import transcription_hints
 from transcriber_pro.errors import TranscriberError
 from transcriber_pro.paths import terms_path
 from transcriber_pro.pipeline import transcribe_file
 from transcriber_pro.progress import ProgressReporter
 from transcriber_pro.terms import (
-    HOTWORD_CHAR_BUDGET,
-    HOTWORD_TERM_CAP,
     STARTER_TEXT,
     KnownTerms,
     add_correction,
-    add_plain,
     apply_corrections,
     ensure_terms_file,
     load_terms_if_present,
@@ -50,14 +46,6 @@ def _active_lines(path: Path) -> list[str]:
         if stripped and not stripped.startswith("#"):
             lines.append(stripped)
     return lines
-
-
-def test_bias_uses_hotwords_on_every_window_not_the_first_only():
-    hints = transcription_hints("ACMEX, QRSTG")
-    assert hints == {"hotwords": "ACMEX, QRSTG"}
-    assert "initial_prompt" not in hints
-    assert transcription_hints(None) == {}
-    assert transcription_hints("   ") == {}
 
 
 def test_windows_terms_file_is_in_appdata_not_the_install_folder(monkeypatch, tmp_path):
@@ -105,11 +93,12 @@ def test_starter_is_created_once_and_its_examples_are_comments(tmp_path):
     assert path.read_bytes() == first
     known = load_terms_if_present(path)
     assert known == KnownTerms()
-    assert known.hotwords_prompt() is None
     text = first.decode("utf-8")
-    assert "\nACMEX\n" not in text
-    assert "# ACMEX" in text
+    assert "listen for" not in text.lower()
+    assert "hotword" not in text.lower()
+    assert "# Max -> ACMEX" in text
     assert "format: 1" in text
+    assert "\nACMEX\n" not in text
 
 
 def test_an_existing_file_is_not_replaced_with_the_starter(tmp_path):
@@ -120,60 +109,60 @@ def test_an_existing_file_is_not_replaced_with_the_starter(tmp_path):
     assert path.read_bytes() == original
     known = load_terms_if_present(path)
     assert known.corrections == (("Max", "ACMEX"),)
-    assert known.hotwords == ("ACMEX",)
+    assert known.ignored_plain == ()
+
+
+def test_legacy_plain_lines_are_ignored_and_corrections_still_apply(tmp_path):
+    path = tmp_path / "terms.txt"
+    path.write_text(
+        "# notes\n\nformat: 1\nACMEX\nQRSTG\nMax -> ACMEX\n",
+        encoding="utf-8",
+    )
+    known = load_terms_if_present(path)
+    assert known.corrections == (("Max", "ACMEX"),)
+    assert known.ignored_plain == ("ACMEX", "QRSTG")
+    line = TranscriptLine(0.0, 1.0, "Max called.")
+    changes = apply_corrections([line], known.corrections)
+    assert line.text == "ACMEX called."
+    assert changes == [("Max", "ACMEX", 1)]
 
 
 def test_comments_blank_lines_and_crlf_survive_an_edit(tmp_path):
     path = tmp_path / "terms.txt"
     path.write_bytes(b"# keep me\r\n\r\nacmex\r\n")
-    message = add_plain(path, "QRSTG")
+    message = add_correction(path, "Max", "QRSTG")
     data = path.read_bytes()
     assert b"# keep me\r\n" in data
     assert b"\r\n" in data
-    assert b"QRSTG" in data
+    assert b"Max -> QRSTG" in data
     assert b"format: 1" in data
-    assert "Added QRSTG." in message
+    assert "Will change" in message
     known = load_terms_if_present(path)
-    assert known.plain == ("acmex", "QRSTG")
+    assert known.ignored_plain == ("acmex",)
+    assert known.corrections == (("Max", "QRSTG"),)
 
 
-def test_later_line_wins_and_a_mishearing_is_not_a_hint(tmp_path):
+def test_later_correction_line_wins(tmp_path):
     path = tmp_path / "terms.txt"
     path.write_text(
         "# notes\n\nformat: 1\nacmex\nMax -> ACMEX\nMax -> QRSTG\n",
         encoding="utf-8",
     )
     known = load_terms_if_present(path)
-    assert known.plain == ("acmex",)
+    assert known.ignored_plain == ("acmex",)
     assert known.corrections == (("Max", "QRSTG"),)
-    # The replaced "Max -> ACMEX" line must not leave ACMEX as a hint.
-    assert known.hotwords == ("acmex", "QRSTG")
-    assert "Max" not in known.hotwords
-    assert "ACMEX" not in known.hotwords
-    assert known.hotwords_prompt() == "acmex, QRSTG"
-    both = tmp_path / "both.txt"
-    both.write_text("format: 1\nMax\nMax -> ACMEX\n", encoding="utf-8")
-    listed = load_terms_if_present(both)
-    assert listed.plain == ("Max",)
-    assert listed.hotwords == ("ACMEX",)
-    assert "Max" not in listed.hotwords
-    replaced = tmp_path / "replaced.txt"
-    replaced.write_text("format: 1\nMax -> ACMEX\nMax -> QRSTG\n", encoding="utf-8")
-    only_winner = load_terms_if_present(replaced)
-    assert only_winner.corrections == (("Max", "QRSTG"),)
-    assert only_winner.hotwords == ("QRSTG",)
 
 
 def test_utf16_notepad_save_is_read(tmp_path):
     path = tmp_path / "terms.txt"
-    path.write_bytes("format: 1\r\nQRSTG\r\n".encode("utf-16"))
+    path.write_bytes("format: 1\r\nMax -> QRSTG\r\n".encode("utf-16"))
     known = load_terms_if_present(path)
-    assert known.plain == ("QRSTG",)
-    message = add_plain(path, "ACMEX")
-    assert "Added ACMEX." in message
+    assert known.corrections == (("Max", "QRSTG"),)
+    message = add_correction(path, "Team", "ACMEX")
+    assert "Will change" in message
     text = path.read_text(encoding="utf-8")
-    assert "QRSTG" in text
-    assert "ACMEX" in text
+    assert "Max -> QRSTG" in text
+    assert "Team -> ACMEX" in text
 
 
 def test_unknown_format_is_refused_and_the_bytes_stay(tmp_path):
@@ -181,7 +170,7 @@ def test_unknown_format_is_refused_and_the_bytes_stay(tmp_path):
     path.write_bytes(b"# mine\r\nformat: 2\r\nACMEX\r\n")
     before = path.read_bytes()
     with pytest.raises(TranscriberError) as caught:
-        add_plain(path, "QRSTG")
+        add_correction(path, "Max", "QRSTG")
     assert path.read_bytes() == before
     message = str(caught.value)
     assert "format 2" in message
@@ -199,36 +188,30 @@ def test_a_broken_correction_line_does_not_rewrite_the_file(tmp_path):
     assert "line 2" in str(caught.value)
 
 
-def test_adding_the_same_word_does_not_rewrite_the_file(tmp_path):
+def test_adding_the_same_correction_does_not_rewrite_the_file(tmp_path):
     path = tmp_path / "terms.txt"
-    add_plain(path, "ACMEX")
-    before = path.read_bytes()
-    message = add_plain(path, "ACMEX")
-    assert path.read_bytes() == before
-    assert "already" in message
-    assert add_correction(path, "Max", "ACMEX")
+    add_correction(path, "Max", "ACMEX")
     before = path.read_bytes()
     again = add_correction(path, "Max", "ACMEX")
     assert path.read_bytes() == before
     assert "Already changing" in again
 
 
-def test_a_correction_removes_the_mishearing_from_the_listen_list(tmp_path):
+def test_a_correction_drops_a_matching_legacy_plain_line(tmp_path):
     path = tmp_path / "terms.txt"
-    add_plain(path, "Max")
-    message = add_correction(path, "Max", "ACMEX")
+    path.write_text("format: 1\nMax\n", encoding="utf-8")
+    add_correction(path, "Max", "ACMEX")
     text = path.read_text(encoding="utf-8")
-    assert "taken off the listen-for list" in message
     assert "\nMax\n" not in text
     assert "Max -> ACMEX" in text
     known = load_terms_if_present(path)
-    assert known.hotwords == ("ACMEX",)
-    assert "Max" not in known.hotwords
+    assert known.corrections == (("Max", "ACMEX"),)
+    assert known.ignored_plain == ()
 
 
 def test_remove_matches_a_phrase_and_explains_a_target(tmp_path):
     path = tmp_path / "terms.txt"
-    add_plain(path, "ACMEX")
+    path.write_text("format: 1\nACMEX\n", encoding="utf-8")
     add_correction(path, "cue are ess tee gee", "QRSTG")
     message = remove_term(path, "cue are ess tee gee")
     assert "Removed the correction" in message
@@ -239,10 +222,8 @@ def test_remove_matches_a_phrase_and_explains_a_target(tmp_path):
     assert "not in the known terms list" in str(caught.value)
 
     add_correction(path, "Max", "ACMEX")
-    remove_term(path, "ACMEX")
-    kept = _active_lines(path)
-    assert "Max -> ACMEX" in kept
-    assert "ACMEX" not in kept
+    leftover = remove_term(path, "ACMEX")
+    assert "Removed the unused line ACMEX" in leftover
     with pytest.raises(TranscriberError) as caught:
         remove_term(path, "ACMEX")
     assert "misheard word" in str(caught.value)
@@ -355,27 +336,7 @@ def test_corrections_do_not_change_the_header_or_the_speaker_label():
     assert "Source: Max.wav" in rendered
 
 
-def test_hint_list_stops_on_a_word_boundary():
-    terms = tuple(f"QRSTG{index:02d}" for index in range(1, HOTWORD_TERM_CAP + 2))
-    known = KnownTerms(plain=terms, corrections=(), hotwords=terms)
-    bias = known.bias_terms()
-    prompt = known.hotwords_prompt()
-    assert prompt is not None
-    assert len(bias) < len(terms)
-    assert len(bias) <= HOTWORD_TERM_CAP
-    assert len(prompt) <= HOTWORD_CHAR_BUDGET
-    assert prompt.split(", ") == list(bias)
-    assert terms[len(bias)] not in bias
-    # A correction past the hint list still replaces its mishearing.
-    heard = TranscriptLine(0.0, 1.0, "Xymax called.")
-    past = terms[-1]
-    changes = apply_corrections([heard], [("Xymax", past)])
-    assert heard.text == f"{past} called."
-    assert changes == [("Xymax", past, 1)]
-    assert past not in bias
-
-
-def test_transcribe_biases_hotwords_and_marks_whole_word_fixes(tmp_path):
+def test_transcribe_applies_corrections_and_does_not_pass_hotwords(tmp_path):
     terms = tmp_path / "terms.txt"
     terms.write_text(
         "# notes\n\nformat: 1\nQRSTG\nMax -> ACMEX\nthe Team -> QRSTG\n",
@@ -390,12 +351,12 @@ def test_transcribe_biases_hotwords_and_marks_whole_word_fixes(tmp_path):
 
     class Speech:
         def __init__(self) -> None:
-            self.hotwords = None
+            self.kwargs = None
             self.calls = 0
 
-        def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None):
+        def transcribe(self, audio_path, *, language, on_progress=None, **kwargs):
             self.calls += 1
-            self.hotwords = hotwords
+            self.kwargs = kwargs
             return SpeechResult(
                 segments=[
                     SpeechSegment(
@@ -454,12 +415,12 @@ def test_transcribe_biases_hotwords_and_marks_whole_word_fixes(tmp_path):
     assert "Source: Max.wav" in text
     assert 'Changed "Max" to "ACMEX".' in text
     assert 'Changed "the Team" to "QRSTG".' in text
-    assert speech.hotwords == "QRSTG, ACMEX"
-    assert "Max" not in speech.hotwords.split(", ")
-    assert "the Team" not in (speech.hotwords or "")
-    assert "Known terms: listening for 2 words. 2 corrections will be applied after." in buffer.getvalue()
+    assert speech.kwargs == {}
+    progress = buffer.getvalue()
+    assert "Known terms: 2 corrections will be applied after." in progress
+    assert "1 leftover word line was ignored." in progress
+    assert "listening for" not in progress
     assert TOKEN not in text
-    # The footer is not a speaker line, so a later rename still works.
     code = main(
         ["rename", str(result.output_path), "--name", "Speaker 1=QRSTG"]
     )
@@ -477,11 +438,7 @@ def test_a_fresh_template_does_not_change_ordinary_or_example_words(tmp_path):
     audio.write_bytes(b"not-a-real-wav")
 
     class Speech:
-        def __init__(self) -> None:
-            self.hotwords = "unset"
-
-        def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None):
-            self.hotwords = hotwords
+        def transcribe(self, audio_path, *, language, on_progress=None):
             return SpeechResult(
                 segments=[SpeechSegment(0.0, 1.0, "Max went to the maximum.")],
                 duration_seconds=1.0,
@@ -491,12 +448,11 @@ def test_a_fresh_template_does_not_change_ordinary_or_example_words(tmp_path):
         def close(self) -> None:
             return None
 
-    speech = Speech()
     result = transcribe_file(
         audio,
         mode="fast",
         speakers=False,
-        speech_engine=speech,
+        speech_engine=Speech(),
         terms_file=path,
         progress=ProgressReporter(stream=__import__("io").StringIO()),
     )
@@ -504,7 +460,6 @@ def test_a_fresh_template_does_not_change_ordinary_or_example_words(tmp_path):
     assert "Max went to the maximum." in text
     assert "Known terms" not in text
     assert "ACMEX" not in text
-    assert speech.hotwords is None
 
 
 def test_a_bad_format_stops_before_transcription_and_keeps_the_file(tmp_path):
@@ -518,7 +473,7 @@ def test_a_bad_format_stops_before_transcription_and_keeps_the_file(tmp_path):
         def __init__(self) -> None:
             self.calls = 0
 
-        def transcribe(self, audio_path, *, language, on_progress=None, hotwords=None):
+        def transcribe(self, audio_path, *, language, on_progress=None):
             self.calls += 1
             raise AssertionError("transcription should not start")
 
@@ -558,20 +513,11 @@ def test_terms_commands_round_trip(capsys):
     assert main(["terms", "list"]) == 0
     listed = capsys.readouterr().out
     assert "No terms yet." in listed
-    assert "transcriber-pro terms add ACMEX" in listed
+    assert "transcriber-pro terms add ACMEX" not in listed
     assert "transcriber-pro terms add Max ACMEX" in listed
 
-    assert main(["terms", "add", "ACMEX"]) == 0
-    assert main(["terms", "add", "ACMEX"]) == 0
-    added = capsys.readouterr().out
-    assert "already" in added
-    bare = [
-        line
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line.strip() == "ACMEX"
-    ]
-    assert bare == ["ACMEX"]
-    assert "# Transcriber Pro known terms" in path.read_text(encoding="utf-8")
+    assert main(["terms", "add", "ACMEX"]) == 2
+    assert "two words" in capsys.readouterr().err
 
     assert main(["terms", "add", "Max", "ACMEX"]) == 0
     assert main(["terms", "add", "cue are ess tee gee", "QRSTG"]) == 0
@@ -580,10 +526,8 @@ def test_terms_commands_round_trip(capsys):
     shown = capsys.readouterr().out
     assert "Max -> ACMEX" in shown
     assert "cue are ess tee gee -> QRSTG" in shown
-    speech_line = next(line for line in shown.splitlines() if line.startswith("Speech engine"))
-    assert "Max" not in speech_line
-    assert "ACMEX" in speech_line
-    assert "QRSTG" in speech_line
+    assert "Speech engine" not in shown
+    assert "Listen for" not in shown
 
     before = path.read_bytes()
     assert main(["terms", "add", "cue", "are", "ess"]) == 2
@@ -594,18 +538,17 @@ def test_terms_commands_round_trip(capsys):
     assert "Max -> ACMEX" not in _active_lines(path)
     assert main(["terms", "remove", "cue", "are", "ess", "tee", "gee"]) == 0
     assert "cue are ess tee gee -> QRSTG" not in _active_lines(path)
-    assert "ACMEX" in _active_lines(path)
 
 
 def test_terms_file_flag_does_not_touch_the_user_file(tmp_path, capsys):
     env_path = Path(os.environ["TRANSCRIBER_PRO_TERMS"])
     custom = tmp_path / "trial-terms.txt"
-    assert main(["terms", "add", "QRSTG", "--terms-file", str(custom)]) == 0
+    assert main(["terms", "add", "Max", "QRSTG", "--terms-file", str(custom)]) == 0
     assert not env_path.exists()
-    assert "QRSTG" in custom.read_text(encoding="utf-8")
+    assert "Max -> QRSTG" in custom.read_text(encoding="utf-8")
     assert main(["terms", "remove", "nope", "--terms-file", str(custom)]) == 2
     assert "not in the known terms list" in capsys.readouterr().err
-    assert "QRSTG" in custom.read_text(encoding="utf-8")
+    assert "Max -> QRSTG" in custom.read_text(encoding="utf-8")
 
 
 def test_transcribe_forwards_the_terms_file(monkeypatch, tmp_path):
@@ -619,6 +562,8 @@ def test_transcribe_forwards_the_terms_file(monkeypatch, tmp_path):
     custom = tmp_path / "trial.txt"
     assert main(["transcribe", str(audio)]) == 0
     assert seen["terms_file"] is None
+    assert seen["device"] is None
+    assert seen["precision"] is None
     assert main(["transcribe", str(audio), "--terms-file", str(custom)]) == 0
     assert seen["terms_file"] == str(custom)
 
@@ -641,6 +586,16 @@ def test_same_word_correction_is_rejected(tmp_path):
     add_correction(path, "max", "Max")
     known = load_terms_if_present(path)
     assert known.corrections == (("max", "Max"),)
+
+
+def test_speech_engine_source_does_not_pass_hotwords_or_a_terms_prompt():
+    source = Path(__file__).resolve().parents[1] / "transcriber_pro" / "engines" / "faster_whisper_engine.py"
+    text = source.read_text(encoding="utf-8")
+    assert "hotwords" not in text
+    assert "initial_prompt" not in text
+    pipeline = Path(__file__).resolve().parents[1] / "transcriber_pro" / "pipeline.py"
+    pipeline_text = pipeline.read_text(encoding="utf-8")
+    assert "hotwords" not in pipeline_text
 
 
 def test_case_only_fix_counts_each_whole_word():

@@ -10,10 +10,10 @@ from transcriber_pro.errors import TranscriberError
 from transcriber_pro.progress import ProgressReporter, format_clock
 from transcriber_pro.transcript import (
     Speaker,
+    SpeakerTurn,
     TimedWord,
     Transcript,
     TranscriptLine,
-    SpeakerTurn,
     assign_speakers,
     group_words_into_lines,
     parse_rename_spec,

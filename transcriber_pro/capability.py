@@ -17,8 +17,9 @@ What each fact does:
 - Installed RAM and free RAM mark won't fit, slow, or OK. Free memory is
   the one that stops a job. Speaker recognition runs after the speech model
   is released, so its memory is not added on top.
-- An NVIDIA graphics card is recorded and then ignored for the numbers.
-  This version always uses the CPU, so NVIDIA_GPU_TIME_FACTOR stays 1.
+- An NVIDIA graphics card is recorded. The 5-minute times stay the CPU
+  estimate, so NVIDIA_GPU_TIME_FACTOR stays 1. The report also says whether
+  CTranslate2 and PyTorch can use CUDA, and what auto will pick.
 
 assess_modes() is the small result a later GUI can read. Grey out a button
 when verdict is "won't fit". This module does not draw anything.
@@ -32,7 +33,9 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from transcriber_pro.config import RuntimeOverrides, read_runtime_overrides
 from transcriber_pro.errors import TranscriberError
+from transcriber_pro.hardware import CudaSupport, auto_choice_summary, detect_cuda_support
 from transcriber_pro.settings import Mode, get_mode
 
 _GIB = 1024 ** 3
@@ -45,7 +48,7 @@ FIVE_MINUTE_SECONDS = 5 * 60
 # Quality was slower. There is no exact timing, so the report uses this range.
 QUALITY_VS_FAST_LOW = 3
 QUALITY_VS_FAST_HIGH = 5
-# This build never uses the card. 1 means a GPU does not shorten the estimate.
+# The timed run was on the CPU. 1 means a GPU does not shorten this estimate.
 NVIDIA_GPU_TIME_FACTOR = 1
 
 # Published peaks, rounded up: small.en about 1.3 GB, large-v3-turbo about 2.8 GB.
@@ -176,8 +179,13 @@ def read_machine_facts() -> MachineFacts:
     )
 
 
-def format_machine_report(facts: MachineFacts) -> str:
-    """Hardware facts, then a verdict and a 5-minute estimate for each mode."""
+def format_machine_report(
+    facts: MachineFacts,
+    *,
+    support: CudaSupport | None = None,
+    overrides: RuntimeOverrides | None = None,
+) -> str:
+    """Hardware facts, CUDA for speech and speakers, then a verdict for each mode."""
     cores = _cores_line(facts)
     memory = (
         f"Memory: {_format_bytes(facts.ram_bytes)} installed, "
@@ -187,12 +195,19 @@ def format_machine_report(facts: MachineFacts) -> str:
         gpu = "NVIDIA graphics card: yes (" + ", ".join(facts.gpu_names) + ")"
     else:
         gpu = "NVIDIA graphics card: no"
+    cuda = support if support is not None else detect_cuda_support()
+    chosen = overrides if overrides is not None else read_runtime_overrides()
+    speech_cuda = "yes" if cuda.speech_cuda else "no"
+    speaker_cuda = "yes" if cuda.speaker_cuda else "no"
     lines = [
         "This computer",
         f"  {cores}",
         f"  {memory}",
         f"  {gpu}",
-        "  Speech and speaker recognition in this version always use the CPU.",
+        f"  Speech CUDA (CTranslate2): {speech_cuda}",
+        f"  Speaker CUDA (PyTorch): {speaker_cuda}",
+        f"  {_overrides_line(chosen)}",
+        f"  auto will pick: {auto_choice_summary(cuda)}",
         "  Integrated graphics are not used.",
         "",
         "A 5-minute recording, including speaker recognition:",
@@ -200,9 +215,21 @@ def format_machine_report(facts: MachineFacts) -> str:
     for item in assess_modes(facts):
         lines.append(_mode_line(item))
     lines.append(
-        "An NVIDIA graphics card does not change these times. This version stays on the CPU."
+        "These times are the CPU estimate. A GPU run is usually faster, "
+        "and that time is not measured here yet."
     )
     return "\n".join(lines) + "\n"
+
+
+def _overrides_line(overrides: RuntimeOverrides) -> str:
+    if not overrides.any_set:
+        return "config.txt: no device or precision override"
+    parts: list[str] = []
+    if overrides.device is not None:
+        parts.append(f"device = {overrides.device}")
+    if overrides.precision is not None:
+        parts.append(f"precision = {overrides.precision}")
+    return "config.txt: " + ", ".join(parts)
 
 
 def _five_minute_fast_seconds(facts: MachineFacts) -> int:

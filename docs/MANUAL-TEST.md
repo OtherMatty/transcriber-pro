@@ -10,7 +10,7 @@ Use this after the app is installed. First-time Windows install is [SETUP-WINDOW
    transcriber-pro transcribe C:\Users\YOURNAME\Desktop\test.m4a
    ```
 
-   A text file appears next to the clip. It should say `Mode: Fast (small.en)`. The words should be close to what you said. The window should print progress while it works. `--mode fast` is the same choice.
+   A text file appears next to the clip. It should say `Mode: Fast (small.en)`. The window should also print the speech device, such as `Speech: CPU, int8.` or `Speech: GPU, float16.` The words should be close to what you said. The window should print progress while it works. `--mode fast` is the same choice. `--device cpu` keeps the run on the CPU. `--precision float32` is full precision on the CPU.
 4. Quality is optional. This command asks for it:
 
    ```text
@@ -26,7 +26,7 @@ Use this after the app is installed. First-time Windows install is [SETUP-WINDOW
    ```
 
    You can turn on airplane mode first. The transcript should still be written. The window should not say it is downloading. If it says the model is not on this computer, the first download did not finish. Connect, run once without `--offline`, then try again.
-7. Optional: `transcriber-pro capability` prints processors, memory, and a verdict for Fast and Quality (OK, slow, or won't fit), with a rough time for a 5-minute recording.
+7. Optional: `transcriber-pro capability` prints processors, memory, whether CUDA is available for speech and for speakers, any `config.txt` device or precision override, what `auto` will pick, and a verdict for Fast and Quality (OK, slow, or won't fit), with a rough time for a 5-minute recording.
 8. Rename a label, after the text file shows `Speaker 1:` lines:
 
    ```text
@@ -34,5 +34,7 @@ Use this after the app is installed. First-time Windows install is [SETUP-WINDOW
    ```
 
    Open the text file again. The Speakers line and the Speaker 1 lines now say Alex. The words are the same. When the file has a second speaker, add `--name "Speaker 2=Jordan"`.
+
+9. Optional, if this computer has an NVIDIA GPU: `transcriber-pro transcribe C:\Users\YOURNAME\Desktop\test.m4a --device gpu`. The window should say speech is using the GPU. If PyTorch is the CPU build, speaker recognition should say it is using the CPU, and the words should still be saved.
 
 Write down how long the default Fast run took, and whether the words and the speaker labels look right. Describe the clip in words (length, file type, what was wrong). Do not attach the clip or the transcript.

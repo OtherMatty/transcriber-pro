@@ -1,9 +1,12 @@
-"""Mode, device, and model names. Changing speed is a setting, not a code change.
+"""Mode and model names. Changing speed is a setting, not a code change.
 
 This app transcribes English. small.en is the default. large-v3-turbo stays
 as an optional Quality choice. large-v3 is intentionally absent. It is slower,
 uses much more memory, and one published test saw it write words that were
 not spoken.
+
+The speech device and precision are chosen per run. See hardware.py.
+CPU int8 stays the fast default when the run is on the CPU.
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ from dataclasses import dataclass
 
 from transcriber_pro.errors import TranscriberError
 
+# Kept as the CPU defaults. A GPU run picks its own device and compute type.
 DEVICE = "cpu"
 COMPUTE_TYPE = "int8"
 BEAM_SIZE = 5
