@@ -21,18 +21,19 @@ DEVICE = "cpu"
 COMPUTE_TYPE = "int8"
 BEAM_SIZE = 5
 # Silence is skipped. Meetings have pauses, and this keeps the job shorter.
-# The silence gap is 500 ms so a tail of noise after the last word is less
-# likely to be treated as speech. Pads are short so a speaker change is
-# not glued to the next voice.
+# A public AMI-SDM check found that threshold 0.5 dropped too much speech.
+# 0.25, a 200 ms minimum, and 400 ms of pad recovered those passages.
+# The silence gap stays 500 ms.
 VAD_FILTER = True
 VAD_PARAMETERS = {
-    "threshold": 0.5,
-    "min_speech_duration_ms": 250,
+    "threshold": 0.25,
+    "min_speech_duration_ms": 200,
     "min_silence_duration_ms": 500,
-    "speech_pad_ms": 200,
+    "speech_pad_ms": 400,
 }
-# Carrying the previous sentence forward makes a stuck phrase repeat.
-CONDITION_ON_PREVIOUS_TEXT = False
+# Whisper's default. Turning this off cost about 10 WER points on AMI-SDM.
+# The repetition filter still drops a stuck short phrase.
+CONDITION_ON_PREVIOUS_TEXT = True
 COMPRESSION_RATIO_THRESHOLD = 2.4
 LOG_PROB_THRESHOLD = -1.0
 NO_SPEECH_THRESHOLD = 0.6

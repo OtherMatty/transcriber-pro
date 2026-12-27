@@ -2,7 +2,8 @@
 
 The device and compute type come from the run's hardware plan: CUDA with
 float16 when a GPU is available, otherwise the CPU with int8 unless the
-user asked for float32.
+user asked for float32. Speech defaults are gentler VAD, previous-text
+conditioning on, and word timestamps on. See settings.py.
 
 The download bar is shown here because faster-whisper hides its own bar.
 After the files are on disk, the model loads from that folder, so a second
