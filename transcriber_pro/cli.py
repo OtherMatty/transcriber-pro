@@ -14,11 +14,11 @@ from pathlib import Path
 from transcriber_pro import __version__
 from transcriber_pro.capability import format_machine_report, read_machine_facts
 from transcriber_pro.errors import TranscriberError, public_error
+from transcriber_pro.hardware import DEVICE_CHOICES, PRECISION_CHOICES
 from transcriber_pro.pipeline import transcribe_file
 from transcriber_pro.settings import DEFAULT_MODE, MODES
 from transcriber_pro.terms import (
     add_correction,
-    add_plain,
     ensure_terms_file,
     format_terms_list,
     remove_term,
@@ -89,6 +89,27 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Run even if the capability check says this mode will not fit.",
     )
+    transcribe.add_argument(
+        "--device",
+        choices=DEVICE_CHOICES,
+        default=None,
+        help=(
+            "auto (default), gpu, or cpu. auto uses an NVIDIA GPU when "
+            "CTranslate2 can see CUDA. A config.txt line device = cpu is used "
+            "when this flag is omitted. The flag wins over the file."
+        ),
+    )
+    transcribe.add_argument(
+        "--precision",
+        choices=PRECISION_CHOICES,
+        default=None,
+        help=(
+            "auto (default), float16, int8, or float32. auto is float16 on the "
+            "GPU and int8 on the CPU. float32 is full precision on the CPU. "
+            "A config.txt line precision = float32 is used when this flag is "
+            "omitted. The flag wins over the file."
+        ),
+    )
     _terms_file_argument(transcribe)
 
     rename = commands.add_parser(
@@ -124,9 +145,10 @@ def build_parser() -> argparse.ArgumentParser:
     terms = commands.add_parser(
         "terms",
         parents=[common],
-        help="Keep words and names the transcriber usually gets wrong.",
+        help="Keep find-and-replace corrections for names the transcriber usually gets wrong.",
         description=(
-            "The list is a text file in your user folder. You can edit it in Notepad. "
+            "The list is a text file in your user folder. Each line is a correction: "
+            "the wrong spelling, then the right one. You can edit it in Notepad. "
             "Updating the app does not change that file."
         ),
     )
@@ -142,22 +164,22 @@ def build_parser() -> argparse.ArgumentParser:
     list_command = term_commands.add_parser(
         "list",
         parents=[common],
-        help="Show the words to listen for and the corrections.",
+        help="Show the corrections that will be applied after a run.",
     )
     _terms_file_argument(list_command)
 
     add = term_commands.add_parser(
         "add",
         parents=[common],
-        help="Add a word to listen for, or a wrong spelling and the right one.",
+        help="Add a wrong spelling and the right one.",
     )
     add.add_argument(
         "words",
         nargs="+",
         metavar="WORD",
         help=(
-            "One word listens for that word. Two words fix a mishearing: "
-            "the wrong spelling, then the right one. Put a phrase in quotes."
+            "Two words fix a mishearing: the wrong spelling, then the right one. "
+            "Put a phrase in quotes."
         ),
     )
     _terms_file_argument(add)
@@ -165,13 +187,13 @@ def build_parser() -> argparse.ArgumentParser:
     remove = term_commands.add_parser(
         "remove",
         parents=[common],
-        help="Remove a word you added, or a misheard spelling.",
+        help="Remove a correction by the misheard spelling.",
     )
     remove.add_argument(
         "words",
         nargs="+",
         metavar="WORD",
-        help="The word you added, or the misheard spelling. A phrase can be several words.",
+        help="The misheard spelling. A phrase can be several words.",
     )
     _terms_file_argument(remove)
     return parser
@@ -208,6 +230,8 @@ def main(argv: list[str] | None = None) -> int:
                 offline=args.offline,
                 force=args.force,
                 terms_file=args.terms_file,
+                device=args.device,
+                precision=args.precision,
             )
             return 0
         if args.command == "terms":
@@ -259,16 +283,12 @@ def _run_terms(args: argparse.Namespace) -> None:
         return
     if args.terms_command == "add":
         words = args.words
-        if len(words) == 1:
-            print(add_plain(path, words[0]))
-            return
         if len(words) == 2:
             print(add_correction(path, words[0], words[1]))
             return
         raise TranscriberError(
-            "Pass one word to listen for it, or two words to fix a mishearing. "
+            "Pass two words to fix a mishearing: the wrong spelling, then the right one. "
             "Put a phrase in quotes.\n"
-            "transcriber-pro terms add ACMEX\n"
             "transcriber-pro terms add Max ACMEX\n"
             'transcriber-pro terms add "cue are ess tee gee" QRSTG'
         )

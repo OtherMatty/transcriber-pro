@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Protocol
 
 from transcriber_pro.progress import ProgressReporter
+from transcriber_pro.transcript import SpeakerTurn
 
 
 class SpeechSegment:
@@ -66,7 +67,6 @@ class SpeechToTextEngine(Protocol):
         *,
         language: str,
         on_progress: ProgressReporter | None = None,
-        hotwords: str | None = None,
     ) -> SpeechResult: ...
 
     def close(self) -> None: ...

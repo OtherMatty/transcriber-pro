@@ -2,7 +2,70 @@
 
 Newest entries are at the top. Each entry records the date, what was decided, why, and where to read more.
 
-The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. One Fast run has since been timed on the owner's laptop. See [Capability verdicts on the command line](#capability-verdicts). A later English boardroom check made `small.en` the default. See [English only, and small.en is the default](#english-small-en-default).
+The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. One Fast run has since been timed on the owner's laptop. See [Capability verdicts on the command line](#capability-verdicts). A later English boardroom check made `small.en` the default. See [English only, and small.en is the default](#english-small-en-default). A public AMI-SDM check then set the speech defaults. See [AMI-SDM benchmark and the speech defaults](#ami-sdm-defaults).
+
+<a id="cuda-runtime-check"></a>
+
+## 2026-12-27 — GPU speech needs the CUDA 12 runtime library, not only the driver
+
+**Decision:** `auto` and `capability` treat speech CUDA as available only when CTranslate2 can see an NVIDIA GPU and the CUDA 12 runtime library can actually be loaded (`cublas64_12.dll` on Windows, `libcublas.so.12` on Linux). `get_cuda_device_count()` alone is not enough. On Windows, before that check and before the speech model loads, the app registers `nvidia\cublas\bin`, `nvidia\cudnn\bin`, and `torch\lib` from the active environment's site-packages when those folders exist, so pip-installed CUDA libraries work without a system CUDA Toolkit. If a GPU is present but the runtime library is missing, `capability` says so, `auto` uses the CPU with `int8`, and `--device gpu` stops with a plain error.
+
+**Why:** A Windows laptop with an NVIDIA GPU, CPU-only PyTorch, and no system CUDA Toolkit reported Speech CUDA as yes, then failed at the start of transcription because `cublas64_12.dll` could not be loaded. Checking the runtime library keeps `auto` from starting a GPU run that cannot finish.
+
+**More:** [Known terms are replacements only, and each machine can use its GPU](#terms-and-gpu). GPU setup notes are in [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md).
+
+<a id="ami-sdm-defaults"></a>
+
+## 2026-12-26 — AMI-SDM benchmark and the speech defaults
+
+**Decision:** Keep `small.en` as the default English model, and change the faster-whisper transcription defaults to a gentler voice-activity filter plus Whisper's previous-text conditioning:
+
+- `vad_filter=True`
+- `vad_parameters`: `threshold=0.25`, `min_speech_duration_ms=200`, `min_silence_duration_ms=500`, `speech_pad_ms=400`
+- `condition_on_previous_text=True`
+- `word_timestamps=True`
+- `beam_size=5`
+
+The earlier choice to turn previous-text conditioning off, and the stricter VAD threshold of `0.5`, are superseded here. The repetition filter that drops a stuck 1- to 3-word phrase stays in place.
+
+**Standard public benchmark:** AMI Meeting Corpus (`CC BY 4.0`), meeting `EN2002a`, single distant tabletop microphone (`Array1-01` / AMI-SDM), first 4 minutes (`00:00:00–00:04:00`), 4 speakers, 790 official reference words. AMI-SDM is a hard distant-mic, overlapping-speech stress test with accented speakers. OpenAI's published Whisper `small.en` baseline on this kind of distant-mic audio is **38.0% WER** (greedy) to **42.5% WER** (beam search). Private recordings were not the ruler for this decision.
+
+**Exact A/B numbers** (`faster-whisper 1.2.1`, `small.en`, CPU `int8`, `beam_size=5`):
+
+- Prior defaults on Windows (`vad_filter=True`, threshold `0.5`, `condition_on_previous_text=False`, `word_timestamps=True`): **48.73% WER** (`422 ok / 90 sub / 278 del / 17 ins`, 8 dropped passages of 10+ words, cut off around `03:50`).
+- Prior defaults on Linux x86_64: **49.49% WER** (`412 ok / 87 sub / 291 del / 13 ins`, 9 dropped passages, cut off around `03:50`).
+- VAD off, previous text off: **44.43% WER** (`458 ok / 92 sub / 240 del / 19 ins`, 6 drops).
+- VAD off, previous text on: **42.78% WER** (`471 ok / 96 sub / 223 del / 19 ins`, 6 drops).
+- Gentler VAD (`0.25`, `speech_pad_ms=400`), previous text off: **49.11% WER** (`416 ok / 84 sub / 290 del / 14 ins`, 7 drops).
+- **Selected default** — gentler VAD (`threshold=0.25`, `min_speech_duration_ms=200`, `min_silence_duration_ms=500`, `speech_pad_ms=400`), previous text on (`condition_on_previous_text=True`), `word_timestamps=True`: **39.11% WER** (`496 ok / 80 sub / 214 del / 15 ins`, 5 drops, recovered ending to `03:58`, +84 correct words vs prior defaults, zero repetition loops).
+- Same as the selected default with `word_timestamps=False`: **42.03% WER** (worse, and introduced a repeated phrase).
+
+**Challenges in determining the root cause:**
+
+- Early testing relied on a subjective, hand-edited private transcript as the ruler, which made it difficult to distinguish genuine engine regressions from editing style differences or audio difficulty.
+- Earlier `terms.txt` `hotwords` injection was distorting Whisper decoding (dropping passages and leaking prompt terms at the end of audio) and had to be isolated and removed first.
+- Precision (`int8` vs `float32`) and `ctranslate2` minor versions (`4.9.3` vs `4.9.4`) had to be systematically ruled out, and minor cross-OS/thread-count wording differences had to be accounted for.
+- Moving to a standard, unbiased public benchmark (AMI-SDM) finally proved that our own strict VAD threshold (`0.5`) combined with `condition_on_previous_text=False` was costing about 10 percentage points of WER.
+
+**Why we are moving forward:** **39.11% WER** lands right at OpenAI's published `small.en` baseline (**38.0%–42.5%**) on this standard distant-mic metric.
+
+**May need to revisit:** This was validated on one 4-minute public clip. `condition_on_previous_text=True` was originally turned off to guard against repetition loops on long noisy or silent recordings, so we should revisit if repetition loops appear on longer real-world recordings, or when we evaluate larger or newer models (such as `large-v3-turbo` on GPU).
+
+**Standing negative-tradeoff rule:** Within `small.en`, we are now at the model's published ceiling, so further parameter tweaking alone risks negative tradeoffs. Disabling `word_timestamps` degraded WER to 42.03% and caused repeats. Disabling `condition_on_previous_text` cost about 10 points. Per the project standard of precision, reliability, and simplicity, never trading accuracy for speed, any future change that regresses accuracy on this standard benchmark is a negative tradeoff and will not be accepted. Meaningful accuracy gains beyond `small.en`'s ceiling will come from swapping in larger or newer models later.
+
+**More:** [English only, and small.en is the default](#english-small-en-default). The earlier CPU runtime note is [CPU runtime settings for the first engine](#cpu-runtime). Hotwords were removed in [Known terms are replacements only, and each machine can use its GPU](#terms-and-gpu).
+
+<a id="terms-and-gpu"></a>
+
+## 2026-12-26 — Known terms are replacements only, and each machine can use its GPU
+
+**Decision:** `terms.txt` is a list of post-run find-and-replace rules, `wrong -> right`. The speech engine is not given this list. faster-whisper is no longer passed `hotwords`, and no other `terms.txt` prompt or hint is sent to `model.transcribe(...)`. The starter file, the `terms` commands, and the docs no longer have a listen-for section. An older file may still have a line that is only a word, with no arrow. Those leftover lines are ignored and do not stop the run. Corrections still match a whole word or a whole phrase, and the note at the bottom of the transcript still lists each change.
+
+`transcribe` accepts `--device auto|gpu|cpu` (default `auto`) and `--precision auto|float16|int8|float32` (default `auto`). The same optional lines can live in that machine's `config.txt`, for example `device = auto` and `precision = auto`. A command-line flag wins over the file. `auto` uses CUDA for speech when CTranslate2 can see a GPU, with `float16`, falling back to `int8_float16` if needed. `--device gpu` on a machine without CUDA stops with a plain error. On the CPU, `auto` stays `int8`, and `float32` is full-precision CPU decoding. Speaker recognition uses CUDA when PyTorch can see a GPU. If speech can use the GPU but PyTorch is the CPU build, speakers stay on the CPU and the run prints one short line. `transcriber-pro capability` reports CPU cores, CUDA for speech (CTranslate2) and speakers (PyTorch), any `config.txt` override, and what `auto` will pick.
+
+**Why:** Feeding the terms list to faster-whisper as hotwords, while each window started fresh, dropped multi-sentence passages on real room audio and wrote the hint list at the end of the transcript. A replacement after the run fixes the spelling without steering the model. The owner runs this app on more than one Windows machine, including CPU-only laptops and laptops with an NVIDIA GPU. `int8` also varies a little across CPU generations, so each machine needs to remember CPU or GPU, and int8 or float32, without a second settings file.
+
+**More:** [Known terms](../README.md#known-terms). The earlier listen-for layout is in [Known terms stay in the user folder](#known-terms). That hotwords path is superseded here. CPU-only runtime is in [CPU runtime settings for the first engine](#cpu-runtime). GPU use is added here. The hardware floor is unchanged: the app still has to run on a CPU laptop with no graphics card.
 
 <a id="english-small-en-default"></a>
 

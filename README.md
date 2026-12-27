@@ -8,9 +8,10 @@ A fully local, offline desktop app that turns a recording into a transcript on y
 
 - Transcribe English recordings on this computer, fully offline after the first model download. The default model is `small.en`. `--mode quality` can still run `large-v3-turbo` if you ask for it. That larger model is optional, and it is not recommended for English CPU runs.
 - Separate speakers as Speaker 1, Speaker 2, and so on, when a Hugging Face token is set. `transcriber-pro rename` changes those labels in the saved text file.
-- Keep a known-terms list of names and corrections, so a word the model usually misses can be hinted or fixed.
+- Keep a known-terms list of find-and-replace corrections, so a misheard name can be fixed in the saved text.
 - Write the transcript next to the recording, or to a file or folder you choose with `--out`.
-- Check this computer with `transcriber-pro capability`: CPU, memory, and whether Fast and Quality will fit, with a rough time for a 5-minute recording.
+- Check this computer with `transcriber-pro capability`: CPU, memory, NVIDIA/CUDA for speech and speakers, and whether Fast and Quality will fit, with a rough time for a 5-minute recording.
+- Run speech on the CPU or on an NVIDIA GPU. `--device auto` is the default. `--precision` picks int8, float16, or float32. Each machine can remember its choice in `config.txt`.
 - Run again with `--offline` once the models are already on the computer.
 
 ## Why
@@ -25,7 +26,7 @@ Matty first, then his IT team, family, and friends. This is not a commercial pro
 
 ## Hardware
 
-Must run on a 4-core laptop CPU with 8 to 16 GB of RAM and no graphics card. Windows comes first. See [docs/DECISIONS.md](docs/DECISIONS.md#hardware-floor).
+Must run on a 4-core laptop CPU with 8 to 16 GB of RAM and no graphics card. Windows comes first. An NVIDIA GPU is optional: when CUDA is available, `auto` uses it. See [docs/DECISIONS.md](docs/DECISIONS.md#hardware-floor).
 
 ## Must-haves
 
@@ -66,7 +67,7 @@ A command-line prototype covers English transcription, the Fast / Quality switch
 - Those labels can be renamed before saving.
 - Fast (`small.en`) is the default. Quality (`large-v3-turbo`) stays available as `--mode quality`.
 - The result saves as a plain text file in a folder the user chooses.
-- `transcriber-pro capability` shows CPU cores, RAM, free memory, and whether an NVIDIA graphics card is present. Fast and Quality each get a verdict (OK, slow, or won't fit) and a rough time for a 5-minute recording. `transcribe` stops if the chosen mode will not fit, unless `--force` is set. The later GUI greys out a mode from these same verdicts.
+- `transcriber-pro capability` shows CPU cores, RAM, free memory, whether an NVIDIA graphics card is present, whether CUDA is available for speech and for speakers, any `config.txt` device or precision override, and what `auto` will pick. Fast and Quality each get a verdict (OK, slow, or won't fit) and a rough time for a 5-minute recording. `transcribe` stops if the chosen mode will not fit, unless `--force` is set. The later GUI greys out a mode from these same verdicts.
 - No recording or transcript is uploaded by the app.
 
 **Next (v0.2):** a styled Word file (`.docx`), using the open-source python-docx library. See [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -87,7 +88,7 @@ Decisions so far are in [docs/DECISIONS.md](docs/DECISIONS.md). The engine compa
 **Decided:**
 
 - **App shape.** v0.1 is a local browser-style page. It stays on this computer. Full desktop app conventions can wait.
-- **Speech-to-text.** faster-whisper, on the CPU, with no account. English only. Fast uses small.en and is the default. Quality uses large-v3-turbo and is optional.
+- **Speech-to-text.** faster-whisper, with no account. English only. Fast uses small.en and is the default. Quality uses large-v3-turbo and is optional. The CPU is the floor. An NVIDIA GPU is used when CUDA is available.
 - **English only.** The `--language` switch is gone. Voice-activity detection stays on.
 - **Real accuracy.** On a calibrated real-world English boardroom check, `small.en` scored 12.1% WER and won on precision, reliability, and simplicity. See [docs/DECISIONS.md](docs/DECISIONS.md#english-small-en-default).
 - **Speaker recognition.** pyannote (community-1) is the default. Senko is an optional faster plug-in.
@@ -118,11 +119,11 @@ transcriber-pro transcribe path/to/recording.m4a
 transcriber-pro rename path/to/recording.txt --name "Speaker 1=Alex" --name "Speaker 2=Jordan"
 ```
 
-On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode` to use Fast (`small.en`), which is the default. Add `--mode quality` only if you want the optional `large-v3-turbo` model. `capability` prints OK, slow, or won't fit for Fast and Quality, with a rough time for a 5-minute recording. If Quality will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. After the text file exists, read it so you know which voice is Speaker 1, then run `rename`. Repeat `--name` for each speaker. The command updates that file. Add `--out` and a file path, or an existing folder, to write a copy instead. Words and names the transcriber usually gets wrong are kept in a list on this computer. The commands are under [Known terms](#known-terms). The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
+On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode` to use Fast (`small.en`), which is the default. Add `--mode quality` only if you want the optional `large-v3-turbo` model. Leave off `--device` to use `auto`: an NVIDIA GPU when CTranslate2 can see CUDA, otherwise the CPU. `--device cpu` or `--device gpu` forces the choice. `--precision auto` is int8 on the CPU and float16 on the GPU. `--precision float32` is full precision on the CPU. Each machine can keep `device = auto` and `precision = auto` in its own `config.txt`. A command-line flag wins over that file. `capability` prints OK, slow, or won't fit for Fast and Quality, with a rough time for a 5-minute recording, and it says what `auto` will pick on this computer. If Quality will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. After the text file exists, read it so you know which voice is Speaker 1, then run `rename`. Repeat `--name` for each speaker. The command updates that file. Add `--out` and a file path, or an existing folder, to write a copy instead. Names the transcriber usually gets wrong are kept as find-and-replace corrections on this computer. The commands are under [Known terms](#known-terms). The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
 
 ## Known terms
 
-The app often mishears a name or a short form. You can keep a list of the ones you care about. The list is a text file in your Windows user folder, not in the project folder. Each person who logs in to the PC has their own file. Updating or reinstalling Transcriber Pro does not change it, and the app does not ship a copy that could overwrite yours.
+The app often mishears a name or a short form. You can keep a list of corrections: the wrong spelling, then the right one. After the transcript is built, those replacements run on the spoken words. The speech engine is not given this list. The list is a text file in your Windows user folder, not in the project folder. Each person who logs in to the PC has their own file. Updating or reinstalling Transcriber Pro does not change it, and the app does not ship a copy that could overwrite yours.
 
 On Windows the file is:
 
@@ -136,20 +137,17 @@ That is `%APPDATA%\TranscriberPro\terms.txt`. Open PowerShell in the project fol
 .\.venv\Scripts\Activate.ps1
 transcriber-pro terms path
 transcriber-pro terms list
-transcriber-pro terms add ACMEX
-transcriber-pro terms add QRSTG
 transcriber-pro terms add Max ACMEX
 transcriber-pro terms add "cue are ess tee gee" QRSTG
 transcriber-pro terms list
 notepad "$env:APPDATA\TranscriberPro\terms.txt"
 ```
 
-`terms path` prints the file and creates it the first time. It does not change a file that is already there. `terms add` with one word tells the speech engine to listen for that word. `terms add` with two words fixes a mishearing: the wrong spelling, then the right one. Put a phrase in quotes. `terms remove` takes the word you added, or the wrong spelling. A phrase does not need quotes on `remove`, but quotes are fine:
+`terms path` prints the file and creates it the first time. It does not change a file that is already there. `terms add` takes two words: the wrong spelling, then the right one. Put a phrase in quotes. `terms remove` takes the wrong spelling. A phrase does not need quotes on `remove`, but quotes are fine:
 
 ```powershell
 transcriber-pro terms remove Max
 transcriber-pro terms remove "cue are ess tee gee"
-transcriber-pro terms remove ACMEX
 ```
 
 The next transcription uses the list on its own. You do not pass the file each time.
@@ -163,19 +161,18 @@ A line the engine still gets wrong is replaced in the text file, and a note at t
 You can edit the file in Notepad. Save it as UTF-8. Blank lines are fine. A line that starts with `#` is a note. Leave the `format: 1` line as it is.
 
 ```text
-# Words to listen for
 format: 1
 
-ACMEX
-QRSTG
 Max -> ACMEX
 cue are ess tee gee -> QRSTG
 ```
 
+An older file may still have a line that is only a word, with no arrow. Those leftover lines are ignored. They do not stop the run. Add a `wrong -> right` line if you still want that spelling fixed.
+
 A trial can use a different file, so your real list is left alone:
 
 ```powershell
-transcriber-pro terms add ACMEX --terms-file C:\Users\YOURNAME\Desktop\trial-terms.txt
+transcriber-pro terms add Max ACMEX --terms-file C:\Users\YOURNAME\Desktop\trial-terms.txt
 transcriber-pro transcribe C:\Users\YOURNAME\Desktop\recording.m4a --terms-file C:\Users\YOURNAME\Desktop\trial-terms.txt
 ```
 
@@ -188,7 +185,7 @@ The app's own code is MIT, same as [LICENSE](LICENSE). These are the pieces it i
 | Piece | License | What it is |
 | --- | --- | --- |
 | faster-whisper | MIT | Speech-to-text |
-| CTranslate2 | MIT | Runs the speech model on the CPU |
+| CTranslate2 | MIT | Runs the speech model on the CPU, or on an NVIDIA GPU when CUDA is available |
 | PyAV (`av`) | BSD-3-Clause | Reads the recording for speech-to-text. The wheel bundles its own ffmpeg libraries. PyAV 19 removed an argument the current faster-whisper release still passes. This app drops that argument so a normal install can open the file |
 | huggingface_hub | Apache-2.0 | Downloads a model once |
 | tokenizers | Apache-2.0 | Whisper tokenizer |
@@ -196,7 +193,7 @@ The app's own code is MIT, same as [LICENSE](LICENSE). These are the pieces it i
 | tqdm | MPL-2.0 AND MIT | Download progress |
 | NumPy | BSD-3-Clause (the package also includes 0BSD, MIT, Zlib, and CC0-1.0 pieces) | Number arrays used by the speech engine |
 | pyannote.audio, and the pyannote.core / database / metrics / pipeline libraries it uses | MIT | Speaker recognition |
-| PyTorch (CPU build) | Apache-2.0, BSD-3-Clause, BSD-2-Clause, MIT, ISC, BSL-1.0, Zlib, and Apache-2.0 WITH LLVM-exception, as listed in the wheel | Math library speaker recognition needs. Install the CPU build. This laptop has no NVIDIA card |
+| PyTorch | Apache-2.0, BSD-3-Clause, BSD-2-Clause, MIT, ISC, BSL-1.0, Zlib, and Apache-2.0 WITH LLVM-exception, as listed in the wheel | Math library speaker recognition needs. The CPU build is the default install. A CUDA build can use an NVIDIA GPU for speakers |
 | torchaudio | BSD-2-Clause | Audio helpers used with PyTorch |
 | torchcodec | BSD-3-Clause | Reads audio for speaker recognition. Needs ffmpeg on the computer |
 | pyannoteai-sdk | MIT | Installed because pyannote.audio depends on it. This app does not call it and does not upload audio |
@@ -224,7 +221,7 @@ Sharing the app with other people is still a separate check, because of the gate
 
 ## Status
 
-Command-line prototype for v0.1, First transcript. English transcription defaults to `small.en`. Speaker labels in a saved text file can be renamed with `transcriber-pro rename`. Words and names the transcriber gets wrong can be saved with `transcriber-pro terms`. The browser page is not built yet. Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Milestones: [docs/ROADMAP.md](docs/ROADMAP.md).
+Command-line prototype for v0.1, First transcript. English transcription defaults to `small.en`. `--device auto` uses an NVIDIA GPU when CUDA is available. Speaker labels in a saved text file can be renamed with `transcriber-pro rename`. Names the transcriber gets wrong can be saved as corrections with `transcriber-pro terms`. The browser page is not built yet. Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Milestones: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 

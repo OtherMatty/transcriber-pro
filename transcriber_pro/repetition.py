@@ -1,10 +1,11 @@
 """Drop or trim a segment that is the same short phrase over and over.
 
 Quality mode once wrote "you don't," about a hundred times after the
-real speech had ended. Voice-activity detection and
-condition_on_previous_text=False are the first defense. This filter is
-the second: a 1- to 3-word phrase repeated more than four times in a
-row is cut back, and a segment that is only that phrase is removed.
+real speech had ended. Voice-activity detection is the first defense.
+This filter is the second: a 1- to 3-word phrase repeated more than
+four times in a row is cut back, and a segment that is only that
+phrase is removed. Previous-text conditioning stays on, because a
+public AMI-SDM check scored better with it.
 """
 
 from __future__ import annotations

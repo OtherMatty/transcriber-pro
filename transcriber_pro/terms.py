@@ -1,9 +1,12 @@
-"""Known words and names, kept in the user's own folder.
+"""Known-terms corrections, kept in the user's own folder.
 
-Two kinds of line:
+The file is a list of post-run find-and-replace rules, one per line:
 
-- A word on its own is one to listen for. faster-whisper is biased toward it.
-- ``wrong -> right`` fixes a mishearing after the lines are built.
+    wrong -> right
+
+A leftover line that is only a word, with no arrow, is from an older
+layout. It is ignored and does not stop the run. The speech engine is
+not given this list.
 
 The file is created only when it is missing. An existing file is never
 replaced with this starter. Nothing here uses the network.
@@ -21,15 +24,8 @@ from transcriber_pro.paths import terms_path
 
 FORMAT_VERSION = 1
 # A hand-edited line longer than this is rejected, so a pasted paragraph
-# cannot become a hint or a replacement.
+# cannot become a replacement.
 MAX_ENTRY_LENGTH = 80
-# faster-whisper keeps at most half the text context (223 tokens on these
-# models) and cuts the rest in the middle of the list, which can slice a
-# word. 200 characters stays under that even if each character were its own
-# token. Stopping at 40 words is the other guard. A long hint list can also
-# make the model write a word that was not said. Corrections are not capped.
-HOTWORD_CHAR_BUDGET = 200
-HOTWORD_TERM_CAP = 40
 
 _FORMAT_RE = re.compile(r"^format\s*[:=]\s*(\d+)\s*$", re.IGNORECASE)
 
@@ -39,14 +35,13 @@ STARTER_TEXT = """\
 # Updating or reinstalling the app does not change it.
 # You can edit it in Notepad. Save, and the next transcription uses it.
 #
-# A word on a line by itself is one to listen for.
-# A line with -> fixes a mishearing: the wrong spelling, then the right one.
+# A line with -> fixes a mishearing after the transcript is built:
+# the wrong spelling, then the right one.
+# A leftover line that is only a word, with no arrow, is ignored.
 # Lines that start with # are notes. Blank lines are fine.
 # The line "format: 1" is the layout version. Leave it as it is.
-# The speech engine listens for a short list, the words at the top. Put the important ones first.
 #
 # Examples, as notes only (not real entries):
-# ACMEX
 # Max -> ACMEX
 # cue are ess tee gee -> QRSTG
 
@@ -58,36 +53,14 @@ format: 1
 class KnownTerms:
     """The list after comments, blanks, and duplicate lines are folded in."""
 
-    plain: tuple[str, ...] = ()
     corrections: tuple[tuple[str, str], ...] = ()
-    # Canonical spellings in file order: plain words, then the right-hand
-    # side of each correction. The last spelling wins when only the case differs.
-    hotwords: tuple[str, ...] = ()
+    # Older files may still have a word on its own. Those lines are kept
+    # so the list command can show them, and they are not applied.
+    ignored_plain: tuple[str, ...] = ()
 
     @staticmethod
     def empty() -> KnownTerms:
         return KnownTerms()
-
-    def bias_terms(self) -> list[str]:
-        """The leading words that fit in the hint budget. None are sliced."""
-        chosen: list[str] = []
-        used = 0
-        for term in self.hotwords:
-            if len(chosen) >= HOTWORD_TERM_CAP:
-                break
-            extra = len(term) if not chosen else len(term) + 2
-            if extra > HOTWORD_CHAR_BUDGET or used + extra > HOTWORD_CHAR_BUDGET:
-                break
-            chosen.append(term)
-            used += extra
-        return chosen
-
-    def hotwords_prompt(self) -> str | None:
-        """Comma-separated hint text, or None when there is nothing to send."""
-        chosen = self.bias_terms()
-        if not chosen:
-            return None
-        return ", ".join(chosen)
 
 
 @dataclass(frozen=True)
@@ -116,23 +89,20 @@ def load_terms_if_present(path: Path) -> KnownTerms:
 
 def describe_for_run(known: KnownTerms) -> str | None:
     """One progress line, or None when the list will not change this run."""
-    if not known.hotwords and not known.corrections:
-        return None
-    bias = known.bias_terms()
-    total = len(known.hotwords)
-    if total == 0:
-        listen = "no words to listen for"
-    elif len(bias) == total == 1:
-        listen = "listening for 1 word"
-    elif len(bias) == total:
-        listen = f"listening for {total} words"
-    else:
-        listen = f"listening for {len(bias)} of {total} words"
     count = len(known.corrections)
-    if count == 0:
-        return f"Known terms: {listen}."
-    label = "correction" if count == 1 else "corrections"
-    return f"Known terms: {listen}. {count} {label} will be applied after."
+    ignored = len(known.ignored_plain)
+    if count == 0 and ignored == 0:
+        return None
+    parts: list[str] = []
+    if count == 1:
+        parts.append("Known terms: 1 correction will be applied after.")
+    elif count:
+        parts.append(f"Known terms: {count} corrections will be applied after.")
+    if ignored == 1:
+        parts.append("1 leftover word line was ignored.")
+    elif ignored:
+        parts.append(f"{ignored} leftover word lines were ignored.")
+    return " ".join(parts)
 
 
 def format_terms_list(path: Path) -> str:
@@ -142,31 +112,18 @@ def format_terms_list(path: Path) -> str:
     if not path.is_file():
         raise TranscriberError(f"The known terms path is a folder, not a file: {path}")
     known = known_from_text(read_terms_text(path), path)
-    if not known.plain and not known.corrections:
+    if not known.corrections and not known.ignored_plain:
         return _empty_list(path, exists=True)
-    lines = [f"File: {path}", "", "Listen for:"]
-    if known.plain:
-        lines.extend(f"  {term}" for term in known.plain)
-    else:
-        lines.append("  (none)")
-    lines.extend(["", "Corrections:"])
+    lines = [f"File: {path}", "", "Corrections:"]
     if known.corrections:
         lines.extend(f"  {heard} -> {written}" for heard, written in known.corrections)
     else:
         lines.append("  (none)")
-    prompt = known.hotwords_prompt()
-    lines.append("")
-    if prompt is None:
-        lines.append("Speech engine listens for: (none)")
-    elif len(known.bias_terms()) == len(known.hotwords):
-        lines.append(f"Speech engine listens for: {prompt}")
-    else:
-        lines.append(
-            f"Speech engine listens for the first {len(known.bias_terms())} "
-            f"of {len(known.hotwords)}: {prompt}"
-        )
-        if known.corrections:
-            lines.append("Every correction is still applied.")
+    if known.ignored_plain:
+        lines.extend(["", "Ignored leftover word lines (not used):"])
+        lines.extend(f"  {term}" for term in known.ignored_plain)
+        lines.append("Add a correction if you still want that spelling fixed:")
+        lines.append("transcriber-pro terms add Max ACMEX")
     return "\n".join(lines) + "\n"
 
 
@@ -236,47 +193,8 @@ def ensure_terms_file(path: Path) -> bool:
     return True
 
 
-def add_plain(path: Path, term: str) -> str:
-    """Add a word to listen for, or refresh its spelling. Returns a message."""
-    cleaned = _validate_cli(term)
-    _reject_format_word(cleaned)
-    _prepare(path)
-    original, newline = _read_for_edit(path)
-    lines = original.splitlines()
-    rows = _rows(lines, path)
-    key = cleaned.casefold()
-    conflict = next(
-        (row for row in rows if row.kind == "correction" and row.heard.casefold() == key),
-        None,
-    )
-    if conflict is not None:
-        raise TranscriberError(
-            f'"{cleaned}" is the misheard side of a correction that writes "{conflict.written}". '
-            "Remove that correction first if you want the speech engine to listen for it:\n"
-            f"transcriber-pro terms remove {conflict.heard}\n"
-            f"File: {path}"
-        )
-    hits = [row for row in rows if row.kind == "plain" and row.heard.casefold() == key]
-    if len(hits) == 1 and hits[0].heard == cleaned:
-        return f"{cleaned} is already on the list.\nFile: {path}"
-    if hits:
-        lines[hits[0].line_index] = cleaned
-        drop = {row.line_index for row in hits[1:]}
-        lines = [line for index, line in enumerate(lines) if index not in drop]
-        if hits[0].heard != cleaned:
-            message = f"Updated the spelling to {cleaned}."
-        else:
-            message = f"{cleaned} is already on the list. Removed a duplicate line."
-    else:
-        _ensure_format_line(lines)
-        lines.append(cleaned)
-        message = f"Added {cleaned}."
-    _write_lines(path, lines, newline)
-    return f"{message}\nFile: {path}"
-
-
 def add_correction(path: Path, heard: str, written: str) -> str:
-    """Map a mishearing to the right spelling. The right spelling is also a hint."""
+    """Map a mishearing to the right spelling, applied after the transcript is built."""
     heard_text = _validate_cli(heard)
     written_text = _validate_cli(written)
     _reject_format_word(heard_text)
@@ -315,17 +233,12 @@ def add_correction(path: Path, heard: str, written: str) -> str:
         _ensure_format_line(lines)
         lines.append(new_line)
         message = f'Will change "{heard_text}" to "{written_text}".'
-    if plain_hits:
-        message += (
-            f' "{heard_text}" was taken off the listen-for list '
-            "so the wrong spelling is not hinted."
-        )
     _write_lines(path, lines, newline)
     return f"{message}\nFile: {path}"
 
 
 def remove_term(path: Path, text: str) -> str:
-    """Remove a listen-for word, or a correction, by the misheard spelling."""
+    """Remove a correction by the misheard spelling, or a leftover plain line."""
     cleaned = _validate_cli(text)
     if not path.exists():
         raise TranscriberError(f'"{cleaned}" is not in the known terms list.\nFile: {path}')
@@ -353,7 +266,7 @@ def remove_term(path: Path, text: str) -> str:
     _write_lines(path, kept, newline)
     parts: list[str] = []
     if plain_hits:
-        parts.append(f"Removed {plain_hits[0].heard}.")
+        parts.append(f"Removed the unused line {plain_hits[0].heard}.")
     seen: set[str] = set()
     for row in corr_hits:
         marker = row.heard.casefold()
@@ -381,38 +294,9 @@ def known_from_text(text: str, path: Path) -> KnownTerms:
         if key not in corr_value:
             corr_order.append(key)
         corr_value[key] = (row.heard, row.written)
-
-    # Hints use the winning spelling only. An earlier correction that a later
-    # line replaced must not leave its old target in the hint list.
-    hot_order: list[str] = []
-    hot_spelling: dict[str, str] = {}
-
-    def note(spelling: str) -> None:
-        key = spelling.casefold()
-        if key not in hot_spelling:
-            hot_order.append(key)
-        hot_spelling[key] = spelling
-
-    seen_plain: set[str] = set()
-    seen_corr: set[str] = set()
-    for row in rows:
-        if row.kind == "plain":
-            key = row.heard.casefold()
-            if key in corr_value or key in seen_plain:
-                # A mishearing is not a hint, and a repeated word is one hint.
-                continue
-            seen_plain.add(key)
-            note(plain_spelling[key])
-            continue
-        key = row.heard.casefold()
-        if key in seen_corr:
-            continue
-        seen_corr.add(key)
-        note(corr_value[key][1])
     return KnownTerms(
-        plain=tuple(plain_spelling[key] for key in plain_order),
         corrections=tuple(corr_value[key] for key in corr_order),
-        hotwords=tuple(hot_spelling[key] for key in hot_order),
+        ignored_plain=tuple(plain_spelling[key] for key in plain_order),
     )
 
 
@@ -439,13 +323,11 @@ def _empty_list(path: Path, *, exists: bool) -> str:
     if exists:
         lead = "No terms yet."
     else:
-        lead = "No terms yet. The file is created when you add the first word."
+        lead = "No terms yet. The file is created when you add the first correction."
     return (
         f"File: {path}\n"
         "\n"
         f"{lead}\n"
-        "Add a word to listen for:\n"
-        "transcriber-pro terms add ACMEX\n"
         "Fix a mishearing (wrong spelling, then the right one):\n"
         "transcriber-pro terms add Max ACMEX\n"
     )
@@ -535,9 +417,11 @@ def _classify_line(
     if match := _FORMAT_RE.match(stripped):
         return ("format", match.group(1))
     cleaned = _normalize_phrase(stripped)
-    problem = _problem(cleaned)
-    if problem:
-        raise _line_error(path, line_number, raw, problem)
+    # Older files used a word on its own as a listen-for hint. Those lines
+    # are ignored. A line that cannot be read as a phrase is ignored too,
+    # so an old file does not stop a run.
+    if _problem(cleaned) or _FORMAT_RE.match(cleaned):
+        return ("plain", cleaned or stripped)
     return ("plain", cleaned)
 
 

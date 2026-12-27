@@ -20,9 +20,12 @@ from transcriber_pro.errors import TranscriberError, public_error
 from transcriber_pro.paths import config_path, model_cache_dir
 from transcriber_pro.runtime import prepare_runtime
 from transcriber_pro.settings import (
+    CONDITION_ON_PREVIOUS_TEXT,
     DEFAULT_MODE,
     MODES,
     VAD_FILTER,
+    VAD_PARAMETERS,
+    WORD_TIMESTAMPS,
     get_mode,
     validate_language,
 )
@@ -34,6 +37,14 @@ def test_fast_is_the_default_and_large_v3_is_absent():
     assert MODES["fast"].model == "small.en"
     assert {mode.model for mode in MODES.values()} == {"small.en", "large-v3-turbo"}
     assert VAD_FILTER is True
+    assert VAD_PARAMETERS == {
+        "threshold": 0.25,
+        "min_speech_duration_ms": 200,
+        "min_silence_duration_ms": 500,
+        "speech_pad_ms": 400,
+    }
+    assert CONDITION_ON_PREVIOUS_TEXT is True
+    assert WORD_TIMESTAMPS is True
     with pytest.raises(TranscriberError):
         get_mode("large-v3")
 
@@ -179,6 +190,9 @@ def test_capability_report_names_the_hardware_and_a_verdict():
     assert "8 logical, 4 cores" in text
     assert "32.0 GB" in text
     assert "NVIDIA graphics card: no" in text
+    assert "Speech CUDA (CTranslate2):" in text
+    assert "Speaker CUDA (PyTorch):" in text
+    assert "auto will pick:" in text
     assert "Quality (large-v3-turbo): OK" in text
     assert "Fast (small.en): OK" in text
     assert "not built yet" not in text

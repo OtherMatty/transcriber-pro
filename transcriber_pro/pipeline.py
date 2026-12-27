@@ -12,17 +12,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from transcriber_pro.capability import VERDICT_SLOW, VERDICT_WONT_FIT, check_mode_fits
-from transcriber_pro.config import config_token_hint, read_hf_token
+from transcriber_pro.config import config_token_hint, read_hf_token, resolve_runtime_request
 from transcriber_pro.engines.registry import build_speaker_engine, build_speech_engine
 from transcriber_pro.errors import TranscriberError, public_error
+from transcriber_pro.hardware import describe_runtime, resolve_runtime
 from transcriber_pro.progress import ProgressReporter, format_clock
 from transcriber_pro.runtime import prepare_runtime
-from transcriber_pro.terms import (
-    apply_corrections,
-    describe_for_run,
-    load_terms_if_present,
-    resolve_terms_path,
-)
 from transcriber_pro.settings import (
     AUDIO_SUFFIXES,
     DEFAULT_MODE,
@@ -31,6 +26,12 @@ from transcriber_pro.settings import (
     ENGLISH_LANGUAGE,
     get_mode,
     validate_language,
+)
+from transcriber_pro.terms import (
+    apply_corrections,
+    describe_for_run,
+    load_terms_if_present,
+    resolve_terms_path,
 )
 from transcriber_pro.transcript import (
     TimedWord,
@@ -88,6 +89,8 @@ def transcribe_file(
     progress: ProgressReporter | None = None,
     force: bool = False,
     terms_file: Path | str | None = None,
+    device: str | None = None,
+    precision: str | None = None,
 ) -> RunResult:
     prepare_runtime(offline=offline)
     selected = get_mode(mode)
@@ -115,11 +118,18 @@ def transcribe_file(
         if hint:
             note = hint
 
+    requested_device, requested_precision, _overrides = resolve_runtime_request(
+        device,
+        precision,
+    )
+    runtime = resolve_runtime(requested_device, requested_precision)
+
     reporter.message("Transcriber Pro")
     reporter.message(
-        f"Mode: {selected.label} ({selected.model}), on the CPU, int8. "
+        f"Mode: {selected.label} ({selected.model}). "
         f"{'Offline: the network will not be used.' if offline else 'A first run may download the model.'}"
     )
+    reporter.message(describe_runtime(runtime, speakers=speakers_on))
     reporter.message(f"File: {source.name}")
     suffix = source.suffix.lower()
     if suffix not in AUDIO_SUFFIXES:
@@ -137,13 +147,16 @@ def transcribe_file(
         speech_engine_name,
         mode=selected,
         offline=offline,
+        device=runtime.speech_device,
+        compute_type=runtime.compute_type,
+        compute_fallbacks=runtime.compute_fallbacks,
+        allow_cpu_fallback=runtime.requested_device == "auto",
     )
     try:
         speech = engine.transcribe(
             source,
             language=language_code,
             on_progress=reporter,
-            hotwords=known.hotwords_prompt(),
         )
     finally:
         engine.close()
@@ -156,6 +169,7 @@ def transcribe_file(
             speaker_engine_name,
             offline=offline,
             token=token or "",
+            device=runtime.speaker_device,
         )
         try:
             try:
@@ -181,6 +195,7 @@ def transcribe_file(
         lines=lines,
         speakers=speaker_rows,
         term_changes=term_changes,
+        device_label=runtime.speech_label,
     )
     if speakers_used and speaker_rows:
         note = "Speaker labels are on."
