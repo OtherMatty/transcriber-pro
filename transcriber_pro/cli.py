@@ -104,9 +104,10 @@ def build_parser() -> argparse.ArgumentParser:
         choices=PRECISION_CHOICES,
         default=None,
         help=(
-            "auto (default), float16, int8, or float32. auto is float16 on the "
-            "GPU and int8 on the CPU. float32 is full precision on the CPU. "
-            "A config.txt line precision = float32 is used when this flag is "
+            "auto (default), float16, int8, or float32. auto is float32 on the "
+            "GPU and int8 on the CPU. float16 on the GPU is faster and can be "
+            "asked for explicitly. float32 is full precision on the CPU. "
+            "A config.txt line precision = float16 is used when this flag is "
             "omitted. The flag wins over the file."
         ),
     )

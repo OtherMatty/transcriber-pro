@@ -183,7 +183,7 @@ Help lists `transcribe` and `capability`. The capability command prints processo
 
 These notes are for a Windows laptop with an NVIDIA GPU. They were not part of the first laptop test. **Unverified on Windows.**
 
-Leave `--device` off to use `auto`. Speech then uses the GPU when CTranslate2 can see an NVIDIA GPU **and** the CUDA 12 runtime library `cublas64_12.dll` can be loaded, with `float16`. If that precision is not available, it tries `int8_float16`. Seeing the GPU driver is not enough: without that runtime library, `capability` says the libraries are missing and `auto` stays on the CPU with `int8`. `--device cpu` keeps speech on the CPU. `--device gpu` stops with a plain error if CUDA or `cublas64_12.dll` is missing.
+Leave `--device` off to use `auto`. Speech then uses the GPU when CTranslate2 can see an NVIDIA GPU **and** the CUDA 12 runtime library `cublas64_12.dll` can be loaded, with `float32`. If that precision is not available, it tries `float16`, then `int8_float16`. `--precision float16` still asks for the faster GPU setting. Seeing the GPU driver is not enough: without that runtime library, `capability` says the libraries are missing and `auto` stays on the CPU with `int8`. `--device cpu` keeps speech on the CPU. `--device gpu` stops with a plain error if CUDA or `cublas64_12.dll` is missing.
 
 Speaker recognition uses the GPU only when the installed PyTorch build can see CUDA. The CPU PyTorch line in step 9 is enough for words. If speech is on the GPU and PyTorch is still the CPU build, the window says speaker recognition is using the CPU, and the run continues.
 
@@ -194,7 +194,7 @@ device = auto
 precision = auto
 ```
 
-A CPU laptop that wants full-precision decoding can use `device = cpu` and `precision = float32`. A command such as `--device gpu` wins over the file for that run.
+A CPU laptop that wants full-precision decoding can use `device = cpu` and `precision = float32`. A GPU laptop that wants the faster `float16` setting can use `precision = float16`. A command such as `--device gpu` wins over the file for that run.
 
 CTranslate2 GPU runs need the NVIDIA CUDA 12 libraries (cuBLAS and cuDNN 9). A system CUDA Toolkit is not required. On Windows the app looks in the virtual environment for pip folders `nvidia\cublas\bin`, `nvidia\cudnn\bin`, and `torch\lib`, and registers those folders before it checks CUDA. You can install the libraries with:
 
@@ -239,7 +239,7 @@ Use your real path, inside quotes, because a path with spaces breaks without quo
 What you should see:
 
 - A line that says the mode is Fast (`small.en`).
-- A line that says where speech is running, such as `Speech: CPU, int8.` or `Speech: GPU, float16.`
+- A line that says where speech is running, such as `Speech: CPU, int8.` or `Speech: GPU, float32.`
 - On the first run, a download bar. Fast is about 484 MB (measured on Linux: the weights file was 483,545,366 bytes). The Windows folder was not opened on a Windows PC.
 - Lines that show how far through the clip the transcription has got, like `Transcribing  00:00:04 / 00:00:20  (20%)`.
 - A final line `Saved ...\test.txt`.

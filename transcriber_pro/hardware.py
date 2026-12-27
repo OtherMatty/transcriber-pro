@@ -29,9 +29,11 @@ from transcriber_pro.errors import TranscriberError
 DEVICE_CHOICES = ("auto", "gpu", "cpu")
 PRECISION_CHOICES = ("auto", "float16", "int8", "float32")
 
-# GPU auto prefers float16. A 4 GB laptop card may not hold that, so
-# int8_float16 is the next try, then the other types CTranslate2 lists.
-_GPU_AUTO_ORDER = ("float16", "int8_float16", "int8_float32", "float32", "int8")
+# GPU auto prefers float32. A 15-run study found float16 non-deterministic
+# and dropping passages; float32 was deterministic and drop-free. Explicit
+# --precision float16 still uses _GPU_FLOAT16_ORDER for anyone who wants speed.
+# See docs/benchmarks/2026-12-27-precision-study.md
+_GPU_AUTO_ORDER = ("float32", "float16", "int8_float16")
 _GPU_FLOAT16_ORDER = ("float16", "int8_float16", "float32")
 _GPU_INT8_ORDER = ("int8_float16", "int8", "int8_float32", "float16", "float32")
 _GPU_FLOAT32_ORDER = ("float32", "float16", "int8_float16")
