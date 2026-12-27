@@ -11,7 +11,7 @@ A fully local, offline desktop app that turns a recording into a transcript on y
 - Keep a known-terms list of find-and-replace corrections, so a misheard name can be fixed in the saved text.
 - Write the transcript next to the recording, or to a file or folder you choose with `--out`.
 - Check this computer with `transcriber-pro capability`: CPU, memory, NVIDIA/CUDA for speech and speakers, and whether Fast and Quality will fit, with a rough time for a 5-minute recording.
-- Run speech on the CPU or on an NVIDIA GPU. `--device auto` is the default. `--precision` picks int8, float16, or float32. Each machine can remember its choice in `config.txt`.
+- Run speech on the CPU or on an NVIDIA GPU. `--device auto` is the default. `--precision auto` is int8 on the CPU and float32 on the GPU. `--precision` can still pick int8, float16, or float32. Each machine can remember its choice in `config.txt`.
 - Run again with `--offline` once the models are already on the computer.
 
 ## Why
@@ -90,7 +90,7 @@ Decisions so far are in [docs/DECISIONS.md](docs/DECISIONS.md). The engine compa
 - **App shape.** v0.1 is a local browser-style page. It stays on this computer. Full desktop app conventions can wait.
 - **Speech-to-text.** faster-whisper, with no account. English only. Fast uses small.en and is the default. Quality uses large-v3-turbo and is optional. The CPU is the floor. An NVIDIA GPU is used when CUDA is available.
 - **English only.** The `--language` switch is gone. Voice-activity detection stays on.
-- **Real accuracy.** On a calibrated real-world English boardroom check, `small.en` scored 12.1% WER and won on precision, reliability, and simplicity. See [docs/DECISIONS.md](docs/DECISIONS.md#english-small-en-default).
+- **Real accuracy.** On a calibrated real-world English boardroom check, `small.en` scored 12.1% WER and won on precision, reliability, and simplicity. See [docs/DECISIONS.md](docs/DECISIONS.md#english-small-en-default). A later 15-run precision study made GPU `auto` use `float32`. See [docs/DECISIONS.md](docs/DECISIONS.md#gpu-auto-float32) and [docs/benchmarks/2026-12-27-precision-study.md](docs/benchmarks/2026-12-27-precision-study.md).
 - **Speaker recognition.** pyannote (community-1) is the default. Senko is an optional faster plug-in.
 - **v0.1 file.** A plain text file in a folder the user chooses. A styled Word file is v0.2.
 - **First launch.** `transcriber-pro capability` shows what this computer can run, with a verdict and a rough time.
@@ -119,7 +119,7 @@ transcriber-pro transcribe path/to/recording.m4a
 transcriber-pro rename path/to/recording.txt --name "Speaker 1=Alex" --name "Speaker 2=Jordan"
 ```
 
-On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode` to use Fast (`small.en`), which is the default. Add `--mode quality` only if you want the optional `large-v3-turbo` model. Leave off `--device` to use `auto`: an NVIDIA GPU when CTranslate2 can see CUDA, otherwise the CPU. `--device cpu` or `--device gpu` forces the choice. `--precision auto` is int8 on the CPU and float16 on the GPU. `--precision float32` is full precision on the CPU. Each machine can keep `device = auto` and `precision = auto` in its own `config.txt`. A command-line flag wins over that file. `capability` prints OK, slow, or won't fit for Fast and Quality, with a rough time for a 5-minute recording, and it says what `auto` will pick on this computer. If Quality will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. After the text file exists, read it so you know which voice is Speaker 1, then run `rename`. Repeat `--name` for each speaker. The command updates that file. Add `--out` and a file path, or an existing folder, to write a copy instead. Names the transcriber usually gets wrong are kept as find-and-replace corrections on this computer. The commands are under [Known terms](#known-terms). The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
+On Windows PowerShell, turn the virtual environment on with `.\.venv\Scripts\Activate.ps1` instead of `source`. Leave off `--mode` to use Fast (`small.en`), which is the default. Add `--mode quality` only if you want the optional `large-v3-turbo` model. Leave off `--device` to use `auto`: an NVIDIA GPU when CTranslate2 can see CUDA, otherwise the CPU. `--device cpu` or `--device gpu` forces the choice. `--precision auto` is int8 on the CPU and float32 on the GPU. `--precision float16` is still available on the GPU if you want the faster setting. `--precision float32` is full precision on the CPU. Each machine can keep `device = auto` and `precision = auto` in its own `config.txt`. A command-line flag wins over that file. `capability` prints OK, slow, or won't fit for Fast and Quality, with a rough time for a 5-minute recording, and it says what `auto` will pick on this computer. If Quality will not fit, `transcribe` stops and suggests Fast. Add `--force` to run it anyway. A slow result prints a warning and continues. A second run can add `--offline` once the models are on the computer. After the text file exists, read it so you know which voice is Speaker 1, then run `rename`. Repeat `--name` for each speaker. The command updates that file. Add `--out` and a file path, or an existing folder, to write a copy instead. Names the transcriber usually gets wrong are kept as find-and-replace corrections on this computer. The commands are under [Known terms](#known-terms). The manual check is in [docs/MANUAL-TEST.md](docs/MANUAL-TEST.md).
 
 ## Known terms
 
@@ -212,6 +212,7 @@ Sharing the app with other people is still a separate check, because of the gate
 | `docs/SETUP-WINDOWS.md` | First-time Windows setup, every step |
 | `docs/MANUAL-TEST.md` | Short check after the app is installed |
 | `docs/DECISIONS.md` | Decision log: what was chosen, why, and links back to the research and issues |
+| `docs/benchmarks/` | Repeat-run precision study that set GPU `auto` to `float32` |
 | `docs/research/` | Research notes. `stt-engines.md` compares speech-to-text and speaker-recognition options |
 | `docs/ROADMAP.md` | Milestones v0.1 through v0.5 |
 | `SECURITY.md` | Do not attach recordings or transcripts to issues |

@@ -10,7 +10,7 @@ Use this after the app is installed. First-time Windows install is [SETUP-WINDOW
    transcriber-pro transcribe C:\Users\YOURNAME\Desktop\test.m4a
    ```
 
-   A text file appears next to the clip. It should say `Mode: Fast (small.en)`. The window should also print the speech device, such as `Speech: CPU, int8.` or `Speech: GPU, float16.` The words should be close to what you said. The window should print progress while it works. `--mode fast` is the same choice. `--device cpu` keeps the run on the CPU. `--precision float32` is full precision on the CPU.
+   A text file appears next to the clip. It should say `Mode: Fast (small.en)`. The window should also print the speech device, such as `Speech: CPU, int8.` or `Speech: GPU, float32.` The words should be close to what you said. The window should print progress while it works. `--mode fast` is the same choice. `--device cpu` keeps the run on the CPU. `--precision float32` is full precision on the CPU. `--precision float16` is the faster GPU setting.
 4. Quality is optional. This command asks for it:
 
    ```text
@@ -35,6 +35,6 @@ Use this after the app is installed. First-time Windows install is [SETUP-WINDOW
 
    Open the text file again. The Speakers line and the Speaker 1 lines now say Alex. The words are the same. When the file has a second speaker, add `--name "Speaker 2=Jordan"`.
 
-9. Optional, if this computer has an NVIDIA GPU: `transcriber-pro transcribe C:\Users\YOURNAME\Desktop\test.m4a --device gpu`. The window should say speech is using the GPU. If PyTorch is the CPU build, speaker recognition should say it is using the CPU, and the words should still be saved.
+9. Optional, if this computer has an NVIDIA GPU: `transcriber-pro transcribe C:\Users\YOURNAME\Desktop\test.m4a --device gpu`. The window should say speech is using the GPU with `float32`. If PyTorch is the CPU build, speaker recognition should say it is using the CPU, and the words should still be saved. `--precision float16` still runs the faster GPU setting if you ask for it.
 
 Write down how long the default Fast run took, and whether the words and the speaker labels look right. Describe the clip in words (length, file type, what was wrong). Do not attach the clip or the transcript.

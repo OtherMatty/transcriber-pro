@@ -50,7 +50,7 @@ class Transcript:
     speakers: list[Speaker] = field(default_factory=list)
     # (misheard spelling, wanted spelling, how many times). Spoken text only.
     term_changes: list[tuple[str, str, int]] = field(default_factory=list)
-    # "CPU, int8" or "GPU, float16". Omitted when a caller does not set it.
+    # "CPU, int8" or "GPU, float32". Omitted when a caller does not set it.
     device_label: str | None = None
 
     def label_for(self, engine_id: str | None) -> str | None:

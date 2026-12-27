@@ -40,8 +40,10 @@ def _cpu() -> CudaSupport:
     )
 
 
-def _gpu(*, speakers: bool = True, float16: bool = True) -> CudaSupport:
-    types = ["float32", "int8", "int8_float16", "int8_float32"]
+def _gpu(*, speakers: bool = True, float16: bool = True, float32: bool = True) -> CudaSupport:
+    types = ["int8", "int8_float16", "int8_float32"]
+    if float32:
+        types.append("float32")
     if float16:
         types.append("float16")
     return CudaSupport(
@@ -97,20 +99,41 @@ def test_auto_on_cpu_keeps_int8():
     assert describe_runtime(plan, speakers=False) == "Speech: CPU, int8."
 
 
-def test_auto_on_gpu_uses_float16_and_cuda_speakers():
+def test_auto_on_gpu_uses_float32_and_cuda_speakers():
     plan = resolve_runtime("auto", "auto", support=_gpu())
     assert plan.speech_device == "cuda"
-    assert plan.compute_type == "float16"
+    assert plan.compute_type == "float32"
     assert plan.speaker_device == "cuda"
+    assert "float16" in plan.compute_fallbacks
+    text = describe_runtime(plan, speakers=True)
+    assert text == "Speech: GPU, float32. Speakers: GPU."
+
+
+def test_gpu_auto_falls_back_to_float16_when_float32_is_missing():
+    plan = resolve_runtime("auto", "auto", support=_gpu(float32=False))
+    assert plan.speech_device == "cuda"
+    assert plan.compute_type == "float16"
+
+
+def test_gpu_auto_falls_back_to_int8_float16_when_float32_and_float16_are_missing():
+    plan = resolve_runtime("auto", "auto", support=_gpu(float16=False, float32=False))
+    assert plan.speech_device == "cuda"
+    assert plan.compute_type == "int8_float16"
+
+
+def test_explicit_gpu_float16_is_honored():
+    plan = resolve_runtime("gpu", "float16", support=_gpu())
+    assert plan.speech_device == "cuda"
+    assert plan.compute_type == "float16"
     assert "int8_float16" in plan.compute_fallbacks
     text = describe_runtime(plan, speakers=True)
     assert text == "Speech: GPU, float16. Speakers: GPU."
 
 
-def test_gpu_auto_falls_back_to_int8_float16_when_float16_is_missing():
-    plan = resolve_runtime("auto", "auto", support=_gpu(float16=False))
+def test_explicit_gpu_float32_is_honored():
+    plan = resolve_runtime("gpu", "float32", support=_gpu())
     assert plan.speech_device == "cuda"
-    assert plan.compute_type == "int8_float16"
+    assert plan.compute_type == "float32"
 
 
 def test_cpu_float32_is_honored():
@@ -171,7 +194,7 @@ def test_capability_report_shows_cuda_overrides_and_auto_choice():
     assert "Speaker CUDA (PyTorch): no" in text
     assert "config.txt: device = cpu, precision = float32" in text
     assert "auto will pick:" in text
-    assert "GPU, float16" in text
+    assert "GPU, float32" in text
     assert "PyTorch" in text
     cpu_text = format_machine_report(
         _facts(),
@@ -322,6 +345,46 @@ def test_explicit_gpu_without_cublas_stops_before_transcription(monkeypatch, tmp
             progress=ProgressReporter(stream=io.StringIO()),
         )
     assert speech.calls == 0
+
+
+def test_auto_transcribe_uses_gpu_float32(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        "transcriber_pro.pipeline.resolve_runtime",
+        lambda device, precision: resolve_runtime(device, precision, support=_gpu()),
+    )
+    buf = io.StringIO()
+    audio = tmp_path / "clip.wav"
+    audio.write_bytes(b"x")
+    result = transcribe_file(
+        audio,
+        mode="fast",
+        speakers=False,
+        speech_engine=_Speech(),
+        progress=ProgressReporter(stream=buf),
+    )
+    assert "Speech: GPU, float32." in buf.getvalue()
+    text = result.output_path.read_text(encoding="utf-8")
+    assert "Device: GPU, float32" in text
+
+
+def test_explicit_float16_transcribe_still_uses_gpu_float16(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        "transcriber_pro.pipeline.resolve_runtime",
+        lambda device, precision: resolve_runtime(device, precision, support=_gpu()),
+    )
+    buf = io.StringIO()
+    audio = tmp_path / "clip.wav"
+    audio.write_bytes(b"x")
+    transcribe_file(
+        audio,
+        mode="fast",
+        speakers=False,
+        device="gpu",
+        precision="float16",
+        speech_engine=_Speech(),
+        progress=ProgressReporter(stream=buf),
+    )
+    assert "Speech: GPU, float16." in buf.getvalue()
 
 
 def test_auto_transcribe_uses_cpu_when_cublas_is_missing(monkeypatch, tmp_path):
@@ -491,8 +554,9 @@ def test_transcribe_help_lists_device_and_precision(capsys):
     with pytest.raises(SystemExit) as caught:
         main(["transcribe", "--help"])
     assert caught.value.code == 0
-    help_text = capsys.readouterr().out
+    help_text = " ".join(capsys.readouterr().out.split())
     assert "--device" in help_text
     assert "--precision" in help_text
     assert "float16" in help_text
     assert "float32" in help_text
+    assert "auto is float32 on the GPU and int8 on the CPU" in help_text
