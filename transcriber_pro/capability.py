@@ -35,7 +35,12 @@ from pathlib import Path
 
 from transcriber_pro.config import RuntimeOverrides, read_runtime_overrides
 from transcriber_pro.errors import TranscriberError
-from transcriber_pro.hardware import CudaSupport, auto_choice_summary, detect_cuda_support
+from transcriber_pro.hardware import (
+    CudaSupport,
+    auto_choice_summary,
+    cuda_runtime_missing_note,
+    detect_cuda_support,
+)
 from transcriber_pro.settings import Mode, get_mode
 
 _GIB = 1024 ** 3
@@ -205,13 +210,23 @@ def format_machine_report(
         f"  {memory}",
         f"  {gpu}",
         f"  Speech CUDA (CTranslate2): {speech_cuda}",
-        f"  Speaker CUDA (PyTorch): {speaker_cuda}",
-        f"  {_overrides_line(chosen)}",
-        f"  auto will pick: {auto_choice_summary(cuda)}",
-        "  Integrated graphics are not used.",
-        "",
-        "A 5-minute recording, including speaker recognition:",
     ]
+    if cuda.cuda_runtime_missing:
+        lines.append(f"  {cuda_runtime_missing_note()}")
+    lines.extend(
+        [
+            f"  Speaker CUDA (PyTorch): {speaker_cuda}",
+            f"  {_overrides_line(chosen)}",
+            f"  auto will pick: {auto_choice_summary(cuda)}",
+        ]
+    )
+    lines.extend(
+        [
+            "  Integrated graphics are not used.",
+            "",
+            "A 5-minute recording, including speaker recognition:",
+        ]
+    )
     for item in assess_modes(facts):
         lines.append(_mode_line(item))
     lines.append(

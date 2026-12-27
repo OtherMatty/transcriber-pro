@@ -17,6 +17,7 @@ from pathlib import Path
 
 from transcriber_pro.engines.base import SpeechResult, SpeechSegment
 from transcriber_pro.errors import TranscriberError, looks_like_offline_miss, public_error
+from transcriber_pro.hardware import prepare_windows_cuda_dll_directories
 from transcriber_pro.paths import model_cache_dir
 from transcriber_pro.progress import ProgressReporter, run_with_heartbeat
 from transcriber_pro.repetition import filter_repeated_text, filter_repeated_words
@@ -205,6 +206,7 @@ class FasterWhisperEngine:
                 "turn on the virtual environment, and run: python -m pip install -e ."
             ) from exc
 
+        prepare_windows_cuda_dll_directories()
         _patch_pyav_for_released_faster_whisper()
         table = _MODELS if isinstance(_MODELS, dict) else {}
         repo_id = table.get(self.model_name) or _REPOS.get(self.model_name)

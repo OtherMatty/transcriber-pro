@@ -35,6 +35,8 @@ def _cpu() -> CudaSupport:
         speaker_cuda=False,
         speech_compute_types=(),
         cpu_compute_types=("float32", "int8", "int8_float32"),
+        cuda_device_count=0,
+        cuda_runtime_available=False,
     )
 
 
@@ -47,6 +49,19 @@ def _gpu(*, speakers: bool = True, float16: bool = True) -> CudaSupport:
         speaker_cuda=speakers,
         speech_compute_types=tuple(sorted(types)),
         cpu_compute_types=("float32", "int8", "int8_float32"),
+        cuda_device_count=1,
+        cuda_runtime_available=True,
+    )
+
+
+def _gpu_missing_runtime() -> CudaSupport:
+    return CudaSupport(
+        speech_cuda=False,
+        speaker_cuda=False,
+        speech_compute_types=(),
+        cpu_compute_types=("float32", "int8", "int8_float32"),
+        cuda_device_count=1,
+        cuda_runtime_available=False,
     )
 
 
@@ -110,6 +125,26 @@ def test_explicit_gpu_without_cuda_is_a_clear_error():
         resolve_runtime("gpu", "auto", support=_cpu())
 
 
+def test_auto_falls_back_to_cpu_when_gpu_is_present_but_cublas_is_missing():
+    plan = resolve_runtime("auto", "auto", support=_gpu_missing_runtime())
+    assert plan.speech_device == "cpu"
+    assert plan.compute_type == "int8"
+    assert plan.speaker_device == "cpu"
+    assert describe_runtime(plan, speakers=False) == "Speech: CPU, int8."
+
+
+def test_explicit_gpu_without_cublas_is_a_clear_error():
+    from transcriber_pro.hardware import cuda_runtime_library_name
+
+    library = cuda_runtime_library_name()
+    with pytest.raises(TranscriberError, match=library) as caught:
+        resolve_runtime("gpu", "auto", support=_gpu_missing_runtime())
+    message = str(caught.value)
+    assert "CUDA 12 runtime" in message
+    assert "--device cpu" in message
+    assert "CTranslate2 did not find CUDA" not in message
+
+
 def test_gpu_speech_with_cpu_only_pytorch_falls_back_for_speakers():
     plan = resolve_runtime("auto", "auto", support=_gpu(speakers=False))
     assert plan.speech_device == "cuda"
@@ -148,6 +183,25 @@ def test_capability_report_shows_cuda_overrides_and_auto_choice():
     assert "config.txt: no device or precision override" in cpu_text
     assert "CPU, int8" in cpu_text
     assert auto_choice_summary(_cpu()).startswith("speech CPU, int8")
+    missing = format_machine_report(
+        MachineFacts(
+            logical_cpus=8,
+            physical_cores=4,
+            ram_bytes=32 * _GIB,
+            available_ram_bytes=16 * _GIB,
+            nvidia_gpu=True,
+            gpu_names=("Example GPU",),
+        ),
+        support=_gpu_missing_runtime(),
+        overrides=RuntimeOverrides(),
+    )
+    assert "NVIDIA graphics card: yes (Example GPU)" in missing
+    assert "Speech CUDA (CTranslate2): no" in missing
+    assert "CUDA 12 runtime" in missing
+    assert "auto will pick: speech CPU, int8" in missing
+    from transcriber_pro.hardware import cuda_runtime_library_name
+
+    assert cuda_runtime_library_name() in missing
 
 
 def test_config_txt_sets_device_and_precision_and_cli_wins(monkeypatch):
@@ -234,6 +288,132 @@ def test_cli_flag_overrides_config_txt(monkeypatch, tmp_path):
         progress=ProgressReporter(stream=buf),
     )
     assert "Speech: GPU, int8_float16." in buf.getvalue()
+
+
+def test_explicit_gpu_without_cublas_stops_before_transcription(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        "transcriber_pro.pipeline.resolve_runtime",
+        lambda device, precision: resolve_runtime(
+            device, precision, support=_gpu_missing_runtime()
+        ),
+    )
+    audio = tmp_path / "clip.wav"
+    audio.write_bytes(b"x")
+
+    class Speech:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def transcribe(self, audio_path, *, language, on_progress=None):
+            self.calls += 1
+            raise AssertionError("should not start")
+
+        def close(self) -> None:
+            return None
+
+    speech = Speech()
+    with pytest.raises(TranscriberError, match="CUDA 12 runtime"):
+        transcribe_file(
+            audio,
+            mode="fast",
+            speakers=False,
+            device="gpu",
+            speech_engine=speech,
+            progress=ProgressReporter(stream=io.StringIO()),
+        )
+    assert speech.calls == 0
+
+
+def test_auto_transcribe_uses_cpu_when_cublas_is_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        "transcriber_pro.pipeline.resolve_runtime",
+        lambda device, precision: resolve_runtime(
+            device, precision, support=_gpu_missing_runtime()
+        ),
+    )
+    buf = io.StringIO()
+    audio = tmp_path / "clip.wav"
+    audio.write_bytes(b"x")
+    result = transcribe_file(
+        audio,
+        mode="fast",
+        speakers=False,
+        speech_engine=_Speech(),
+        progress=ProgressReporter(stream=buf),
+    )
+    assert "Speech: CPU, int8." in buf.getvalue()
+    assert "GPU" not in buf.getvalue()
+    assert result.output_path.is_file()
+
+
+def test_windows_dll_directory_helper_finds_pip_cuda_folders(tmp_path, monkeypatch):
+    from transcriber_pro import hardware
+
+    site_packages = tmp_path / "site-packages"
+    cublas = site_packages / "nvidia" / "cublas" / "bin"
+    cudnn = site_packages / "nvidia" / "cudnn" / "bin"
+    torch_lib = site_packages / "torch" / "lib"
+    cublas.mkdir(parents=True)
+    cudnn.mkdir(parents=True)
+    torch_lib.mkdir(parents=True)
+    (site_packages / "nvidia" / "cuda_runtime" / "bin").mkdir(parents=True)
+
+    found = hardware.windows_cuda_dll_directories([site_packages])
+    assert found == [cublas, cudnn, torch_lib]
+
+    added: list[str] = []
+
+    def fake_add(path: str):
+        added.append(path)
+        return object()
+
+    monkeypatch.setattr(hardware.os, "add_dll_directory", fake_add, raising=False)
+    monkeypatch.setenv("PATH", "C:\\Windows\\System32")
+    registered = hardware.prepare_windows_cuda_dll_directories(
+        [site_packages],
+        windows=True,
+    )
+    assert registered == [cublas, cudnn, torch_lib]
+    assert added == [str(cublas), str(cudnn), str(torch_lib)]
+    path_value = os.environ["PATH"]
+    assert path_value.startswith(str(torch_lib))
+    assert str(cublas) in path_value
+    assert str(cudnn) in path_value
+    again = hardware.prepare_windows_cuda_dll_directories(
+        [site_packages],
+        windows=True,
+    )
+    assert again == registered
+    assert added == [str(cublas), str(cudnn), str(torch_lib)]
+    skipped = hardware.prepare_windows_cuda_dll_directories(
+        [site_packages],
+        windows=False,
+    )
+    assert skipped == []
+
+
+def test_detect_cuda_support_requires_the_runtime_library(monkeypatch):
+    import transcriber_pro.hardware as hardware
+
+    class FakeCt2:
+        @staticmethod
+        def get_cuda_device_count():
+            return 1
+
+        @staticmethod
+        def get_supported_compute_types(device):
+            if device == "cuda":
+                return {"float16", "int8_float16"}
+            return {"int8", "float32"}
+
+    monkeypatch.setattr(hardware, "prepare_windows_cuda_dll_directories", lambda **kwargs: [])
+    monkeypatch.setattr(hardware, "cuda_runtime_loadable", lambda **kwargs: False)
+    monkeypatch.setitem(__import__("sys").modules, "ctranslate2", FakeCt2)
+    support = hardware.detect_cuda_support()
+    assert support.cuda_device_count == 1
+    assert support.cuda_runtime_available is False
+    assert support.speech_cuda is False
+    assert support.cuda_runtime_missing is True
 
 
 def test_explicit_gpu_on_a_cpu_machine_stops_before_transcription(monkeypatch, tmp_path):

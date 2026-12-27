@@ -183,7 +183,7 @@ Help lists `transcribe` and `capability`. The capability command prints processo
 
 These notes are for a Windows laptop with an NVIDIA GPU. They were not part of the first laptop test. **Unverified on Windows.**
 
-Leave `--device` off to use `auto`. Speech then uses the GPU when CTranslate2 can see CUDA, with `float16`. If that precision is not available, it tries `int8_float16`. `--device cpu` keeps speech on the CPU. `--device gpu` stops with a plain error if CUDA is missing.
+Leave `--device` off to use `auto`. Speech then uses the GPU when CTranslate2 can see an NVIDIA GPU **and** the CUDA 12 runtime library `cublas64_12.dll` can be loaded, with `float16`. If that precision is not available, it tries `int8_float16`. Seeing the GPU driver is not enough: without that runtime library, `capability` says the libraries are missing and `auto` stays on the CPU with `int8`. `--device cpu` keeps speech on the CPU. `--device gpu` stops with a plain error if CUDA or `cublas64_12.dll` is missing.
 
 Speaker recognition uses the GPU only when the installed PyTorch build can see CUDA. The CPU PyTorch line in step 9 is enough for words. If speech is on the GPU and PyTorch is still the CPU build, the window says speaker recognition is using the CPU, and the run continues.
 
@@ -196,7 +196,13 @@ precision = auto
 
 A CPU laptop that wants full-precision decoding can use `device = cpu` and `precision = float32`. A command such as `--device gpu` wins over the file for that run.
 
-CTranslate2 GPU runs need the NVIDIA CUDA 12 libraries (cuBLAS and cuDNN 9). A CUDA PyTorch build is a separate, larger download from the PyTorch site. Do not replace the CPU install on a laptop that has no NVIDIA card.
+CTranslate2 GPU runs need the NVIDIA CUDA 12 libraries (cuBLAS and cuDNN 9). A system CUDA Toolkit is not required. On Windows the app looks in the virtual environment for pip folders `nvidia\cublas\bin`, `nvidia\cudnn\bin`, and `torch\lib`, and registers those folders before it checks CUDA. You can install the libraries with:
+
+```powershell
+python -m pip install nvidia-cublas-cu12 nvidia-cudnn-cu12
+```
+
+A CUDA PyTorch build is a separate, larger download from the PyTorch site, and its `torch\lib` folder can also supply those DLLs. Do not replace the CPU install on a laptop that has no NVIDIA card.
 
 If `transcriber-pro` is not recognized, `(.venv)` is missing from the prompt. Run the Activate line from step 8 again. You can also run:
 
@@ -457,7 +463,9 @@ Speaker labels stay off until the torch install succeeds and you install again w
 
 **The window says the settings file does not contain a usable token.** Open `config.txt`. The line should be `hf_token=hf_...`. A file that is only the token, starting with `hf_`, also works. Run the `Select-String` check in step 15.4.
 
-**`--device gpu` says CTranslate2 did not find CUDA.** This computer cannot run speech on the GPU. Use `--device cpu` or `--device auto`. On a machine with an NVIDIA card, the CUDA libraries may be missing. See the GPU notes after step 10.
+**`--device gpu` says CTranslate2 did not find CUDA.** This computer cannot run speech on the GPU. Use `--device cpu` or `--device auto`. See the GPU notes after step 10.
+
+**`--device gpu` says `cublas64_12.dll` is missing.** An NVIDIA GPU is present, but the CUDA 12 runtime library is not. Use `--device cpu`, or install `nvidia-cublas-cu12` and `nvidia-cudnn-cu12` in the virtual environment. A system CUDA Toolkit is not required. See the GPU notes after step 10.
 
 **`401`, `403`, `gated`, or `access to model is restricted`.** The token is missing, it is from a different account, or the model terms were not accepted. Open `https://huggingface.co/pyannote/speaker-diarization-community-1` while logged in, accept the terms, and check the line in `config.txt`. The words of the transcript are still saved when speaker recognition fails after transcription has finished.
 

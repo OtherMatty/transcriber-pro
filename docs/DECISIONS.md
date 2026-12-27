@@ -4,6 +4,16 @@ Newest entries are at the top. Each entry records the date, what was decided, wh
 
 The comparison that fed the engine choices is in [docs/research/stt-engines.md](research/stt-engines.md). Speeds there are estimates scaled from published benchmarks. One Fast run has since been timed on the owner's laptop. See [Capability verdicts on the command line](#capability-verdicts). A later English boardroom check made `small.en` the default. See [English only, and small.en is the default](#english-small-en-default).
 
+<a id="cuda-runtime-check"></a>
+
+## 2026-12-27 — GPU speech needs the CUDA 12 runtime library, not only the driver
+
+**Decision:** `auto` and `capability` treat speech CUDA as available only when CTranslate2 can see an NVIDIA GPU and the CUDA 12 runtime library can actually be loaded (`cublas64_12.dll` on Windows, `libcublas.so.12` on Linux). `get_cuda_device_count()` alone is not enough. On Windows, before that check and before the speech model loads, the app registers `nvidia\cublas\bin`, `nvidia\cudnn\bin`, and `torch\lib` from the active environment's site-packages when those folders exist, so pip-installed CUDA libraries work without a system CUDA Toolkit. If a GPU is present but the runtime library is missing, `capability` says so, `auto` uses the CPU with `int8`, and `--device gpu` stops with a plain error.
+
+**Why:** A Windows laptop with an NVIDIA GPU, CPU-only PyTorch, and no system CUDA Toolkit reported Speech CUDA as yes, then failed at the start of transcription because `cublas64_12.dll` could not be loaded. Checking the runtime library keeps `auto` from starting a GPU run that cannot finish.
+
+**More:** [Known terms are replacements only, and each machine can use its GPU](#terms-and-gpu). GPU setup notes are in [docs/SETUP-WINDOWS.md](SETUP-WINDOWS.md).
+
 <a id="terms-and-gpu"></a>
 
 ## 2026-12-26 — Known terms are replacements only, and each machine can use its GPU

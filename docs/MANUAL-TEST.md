@@ -26,7 +26,7 @@ Use this after the app is installed. First-time Windows install is [SETUP-WINDOW
    ```
 
    You can turn on airplane mode first. The transcript should still be written. The window should not say it is downloading. If it says the model is not on this computer, the first download did not finish. Connect, run once without `--offline`, then try again.
-7. Optional: `transcriber-pro capability` prints processors, memory, whether CUDA is available for speech and for speakers, any `config.txt` device or precision override, what `auto` will pick, and a verdict for Fast and Quality (OK, slow, or won't fit), with a rough time for a 5-minute recording.
+7. Optional: `transcriber-pro capability` prints processors, memory, whether CUDA is available for speech and for speakers, any `config.txt` device or precision override, what `auto` will pick, and a verdict for Fast and Quality (OK, slow, or won't fit), with a rough time for a 5-minute recording. If an NVIDIA GPU is present but `cublas64_12.dll` is missing, the report says the CUDA 12 runtime libraries are missing and `auto` will pick the CPU.
 8. Rename a label, after the text file shows `Speaker 1:` lines:
 
    ```text
