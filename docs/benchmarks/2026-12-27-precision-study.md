@@ -2,7 +2,7 @@
 
 This note records the repeat-run check that changed GPU `--precision auto` from `float16` to `float32`. The decision is in [docs/DECISIONS.md](../DECISIONS.md#gpu-auto-float32). The earlier public AMI-SDM check that set the speech defaults is [AMI-SDM benchmark and the speech defaults](../DECISIONS.md#ami-sdm-defaults).
 
-The private recording, its audio, and every transcript stay off this public repository. Meeting-A is described only in the anonymized form below. No company, workplace, participant, product, recorder brand, or transcript text from that recording is included.
+Meeting-A audio and transcripts are not in this repository.
 
 ## Question
 
@@ -55,7 +55,7 @@ A PowerShell loop of that shape is:
 # Interleaved rounds. Rotate the setting order each round.
 # 15 runs per setting per clip. Keep audio and transcripts off the public repo.
 $clip = "C:\path\to\clip.m4a"
-$outDir = "C:\path\to\private-out"
+$outDir = "C:\path\to\study-out"
 $settings = @(
     @{ Name = "gpu-float32"; Device = "gpu"; Precision = "float32" },
     @{ Name = "gpu-float16"; Device = "gpu"; Precision = "float16" },
@@ -132,7 +132,7 @@ The 26 December selected-default AMI score was **39.11% WER** on one CPU int8 ru
 - All runs used `--no-speakers`. Speaker-label accuracy was not measured.
 - Two clips, two laptops, one model (`small.en`), one set of VAD and decoding settings.
 - The AMI 15-run averages sit beside the 26 December one-run 39.11% selected-default score. They answer which precision is stable. The earlier one-run number stays as recorded.
-- Meeting-A audio, reference, and transcripts are private and are not in this repository.
+- Meeting-A audio and transcripts are not in this repository.
 
 ## Open follow-ups
 
